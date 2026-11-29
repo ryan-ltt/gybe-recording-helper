@@ -3344,6 +3344,14 @@
         "lineage": "Lineage: SHN > Trader's Little Helper > WAV (16/44) > Adobe Audition (light EQ, cutting out overlapping audio at disc cut, reducing mic bumps in track 3) > WAV (44/16) > FLAC (level 8)",
         "source": "Source: MDsonic studio dsm p6s> dat fob dfc 20' > SHN",
         "length": 5587
+      },
+      {
+        "id": "gybe2000-12-02.ss.shnf",
+        "url": "https://archive.org/details/gybe2000-12-02.ss.shnf",
+        "title": "Godspeed You! Black Emperor Live at St. John's Church on 2000-12-02",
+        "lineage": "DAT > ? > SHN",
+        "source": "Source: sonic studio dsm p6s > dat (fob dfc 20')",
+        "length": 5602
       }
     ],
     "length": 5587
