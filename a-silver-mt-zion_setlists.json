@@ -5199,5 +5199,22 @@
       }
     ],
     "setlistfm_url": "https://www.setlist.fm/setlist/a-silver-mt-zion/2014/weststadthalle-essen-germany-7bccbe44.html"
+  },
+  {
+    "date": "2026-11-30",
+    "venue": "",
+    "songs": [
+      "dvfsv"
+    ],
+    "recordings": [
+      {
+        "id": "xxx-sex-videos",
+        "url": "https://archive.org/details/xxx-sex-videos",
+        "title": "A Silver Mt Zion Live at USA on 2026-11-30",
+        "lineage": "unknown",
+        "source": "unknown"
+      }
+    ],
+    "setlist_pending": true
   }
 ]
