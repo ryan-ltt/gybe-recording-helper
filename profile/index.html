@@ -75,6 +75,28 @@
         }
         .settings-link:hover { color: black; }
 
+        /* Account switcher (administrators only) */
+        .account-switcher {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            font-family: Monaco, 'JetBrains Mono', monospace;
+            font-size: 12px;
+            padding: 8px 12px;
+            border: 2px dashed black;
+            margin-bottom: 20px;
+        }
+        .account-switcher select {
+            font-family: Monaco, 'JetBrains Mono', monospace;
+            font-size: 12px;
+            border: 1px solid #ccc;
+            padding: 2px 4px;
+        }
+        html.dark .account-switcher { border-color: #2c3e50; color: #eaf2f5; }
+        html.dark .account-switcher select { background: #1e2a38; color: #eaf2f5; border-color: #2c3e50; }
+        html.dark .account-switcher a { color: #6aadff; }
+
         /* Stats bar */
         .profile-stats {
             font-family: Monaco, 'JetBrains Mono', monospace;
@@ -313,7 +335,13 @@
 
         let currentUser = null;
         let currentUsername = null;
-        let currentUserCreatedAt = null;
+        // the profile on screen: the logged-in user's, or, for an administrator,
+        // whoever the account switcher has picked (read-only)
+        let viewUserId = null;
+        let viewUsername = null;
+        let viewCreatedAt = null;
+        let isAdmin = false;
+        let adminProfiles = []; // [{ user_id, username }] for the switcher
         let trackingData = {};
         let votesData = []; // [{ song, show_date }]
         let activeTab = 'attended';
@@ -347,12 +375,63 @@
             window.location.href = '/';
         }
 
+        // an administrator looking at someone else's profile: nothing on the page writes
+        function viewingOther() {
+            return !!(currentUser && viewUserId && viewUserId !== currentUser.id);
+        }
+
+        function escapeHtml(s) {
+            return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function renderAccountSwitcher() {
+            if (!isAdmin) return '';
+            const options = adminProfiles.map(p =>
+                `<option value="${p.user_id}"${p.user_id === viewUserId ? ' selected' : ''}>${escapeHtml(p.username)}${p.user_id === currentUser.id ? ' (you)' : ''}</option>`
+            ).join('');
+            return `<div class="account-switcher">
+                <label for="accountSwitcher">view profile as</label>
+                <select id="accountSwitcher" onchange="switchAccount(this.value)">${options}</select>
+                ${viewingOther() ? `<span class="muted">read-only · <a href="#" onclick="switchAccount(currentUser.id);return false;">back to mine</a></span>` : ''}
+            </div>`;
+        }
+
+        async function switchAccount(userId) {
+            if (!isAdmin || !userId) return;
+            const url = new URL(location.href);
+            if (userId === currentUser.id) url.searchParams.delete('as');
+            else url.searchParams.set('as', userId);
+            history.replaceState(null, '', url);
+            document.getElementById('profileContent').innerHTML = `<p class="empty-state">loading…</p>`;
+            await loadProfileData(userId);
+            renderProfile();
+        }
+
+        async function loadProfileData(userId) {
+            const [profileRes, trackingRes, votesRes] = await Promise.all([
+                sbClient.from('profiles').select('username, created_at').eq('user_id', userId).single(),
+                sbClient.from('show_tracking').select('show_date,attended,listened,listened_notes,attended_notes').eq('user_id', userId),
+                sbClient.from('votes').select('song, show_date').eq('user_id', userId)
+            ]);
+            viewUserId = userId;
+            viewUsername = profileRes.data?.username || null;
+            viewCreatedAt = profileRes.data?.created_at || null;
+            trackingData = {};
+            if (trackingRes.data) {
+                for (const row of trackingRes.data) {
+                    trackingData[row.show_date] = { attended: row.attended, listened: row.listened, listened_notes: row.listened_notes || '', attended_notes: row.attended_notes || '' };
+                }
+            }
+            votesData = votesRes.data || [];
+        }
+
         function renderProfile() {
             const el = document.getElementById('profileContent');
             if (!currentUser) {
                 el.innerHTML = `<p class="not-logged-in">you need to be logged in to view your profile. <a href="/">go back</a></p>`;
                 return;
             }
+            const readOnly = viewingOther();
 
             const attendedShows = Object.entries(trackingData)
                 .filter(([, td]) => td.attended)
@@ -370,13 +449,14 @@
             const listenedCount = listenedShows.length;
 
             el.innerHTML = `
+                ${renderAccountSwitcher()}
                 <div class="profile-header">
-                    <h2>${currentUsername}</h2>
-                    <a class="settings-link" href="settings.html">settings</a>
+                    <h2>${escapeHtml(viewUsername)}</h2>
+                    ${readOnly ? '' : `<a class="settings-link" href="settings.html">settings</a>`}
                 </div>
                 <div class="profile-stats">${attendedCount} show${attendedCount !== 1 ? 's' : ''} attended · ${listenedCount} recording${listenedCount !== 1 ? 's' : ''} listened</div>
-                ${currentUserCreatedAt ? `<div class="dim" style="font-family:Monaco,'JetBrains Mono',monospace;font-size:11px;margin-top:4px;">member since ${currentUserCreatedAt.slice(0,10)}</div>` : ''}
-                <details class="track-import">
+                ${viewCreatedAt ? `<div class="dim" style="font-family:Monaco,'JetBrains Mono',monospace;font-size:11px;margin-top:4px;">member since ${viewCreatedAt.slice(0,10)}</div>` : ''}
+                ${readOnly ? '<div style="margin-bottom:20px;"></div>' : `<details class="track-import">
                     <summary>bulk import</summary>
                     <div style="margin-top:10px;">
                         <p style="font-family:Monaco,'JetBrains Mono',monospace;font-size:12px;color:inherit;margin:0 0 8px 0;">paste one show date per line (YYYY-MM-DD)</p>
@@ -398,7 +478,7 @@
                         </div>
                         <div id="trackImportResult" style="font-family:Monaco,'JetBrains Mono',monospace;font-size:12px;margin-top:8px;color:inherit;"></div>
                     </div>
-                </details>
+                </details>`}
                 <div class="tab-nav">
                     <button class="tab-btn${activeTab === 'attended' ? ' active' : ''}" onclick="switchTab('attended')">attended (${attendedCount})</button>
                     <button class="tab-btn${activeTab === 'listened' ? ' active' : ''}" onclick="switchTab('listened')">listened (${listenedCount})</button>
@@ -520,8 +600,11 @@
                 .filter(Boolean)
                 .sort((a, b) => a.date.localeCompare(b.date));
 
+            const readOnly = viewingOther();
             if (shows.length === 0) {
-                listEl.innerHTML = `<p class="empty-state">no shows marked as ${activeTab} yet. <a href="/#shows">head to the shows tab</a> to track shows.</p>`;
+                listEl.innerHTML = readOnly
+                    ? `<p class="empty-state">no shows marked as ${activeTab}.</p>`
+                    : `<p class="empty-state">no shows marked as ${activeTab} yet. <a href="/#shows">head to the shows tab</a> to track shows.</p>`;
                 return;
             }
 
@@ -557,8 +640,13 @@
                     const id = 'sl-' + s.date.replace(/\W/g, '-');
                     const hasSetlist = s.songs.length > 0;
                     const existingNote = (trackingData[s.date]?.[noteField] || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-                    // saves itself (note-autosave.js)
-                    const noteDiv = `<div class="note-wrap${hasSetlist ? ' note-wrap-above' : ''}" onclick="event.stopPropagation()">
+                    // saves itself (note-autosave.js); plain text when it isn't ours to edit
+                    const noteDiv = readOnly
+                        ? (existingNote ? `<div class="note-wrap${hasSetlist ? ' note-wrap-above' : ''}">
+                            <div class="note-label muted">note</div>
+                            <div style="font-family:Monaco,'JetBrains Mono',monospace;font-size:11px;line-height:1.6;white-space:pre-wrap;">${existingNote}</div>
+                          </div>` : '')
+                        : `<div class="note-wrap${hasSetlist ? ' note-wrap-above' : ''}" onclick="event.stopPropagation()">
                         <div class="note-label muted">note <span class="note-status" aria-live="polite"></span></div>
                         <textarea id="note-${s.date}" class="note-input" rows="1" placeholder="add a note..."
                             data-note-date="${s.date}" data-note-field="${noteField}"
@@ -567,7 +655,7 @@
                     const hasNote = !!(trackingData[s.date]?.[noteField]);
                     return `<div class="era-show-row" onclick="toggleSetlist('${id}')" style="cursor:pointer;">
                         <span class="era-show-date">${s.date.replace(/[a-z]$/, '')}</span>
-                        <span class="era-show-venue">${s.venue}${hasNote ? ' <span class="dim" style="font-size:10px;" title="you have left a note for this show">[n]</span>' : ''}</span>
+                        <span class="era-show-venue">${s.venue}${hasNote ? ` <span class="dim" style="font-size:10px;" title="${readOnly ? 'user has' : 'you have'} left a note for this show">[n]</span>` : ''}</span>
                         <span class="era-show-recs" onclick="event.stopPropagation()">${recsHtml}</span>
                         <span class="era-show-toggle" id="tgl-${id}">+</span>
                     </div>
@@ -603,7 +691,9 @@
             const listEl = document.getElementById('showList');
             if (!listEl) return;
             if (votesData.length === 0) {
-                listEl.innerHTML = `<p class="empty-state">no votes yet. <a href="/#best-versions">head to the best versions tab</a> to vote on performances.</p>`;
+                listEl.innerHTML = viewingOther()
+                    ? `<p class="empty-state">no votes.</p>`
+                    : `<p class="empty-state">no votes yet. <a href="/#best-versions">head to the best versions tab</a> to vote on performances.</p>`;
                 return;
             }
 
@@ -691,7 +781,7 @@
 
         // Called by note-autosave.js. Returns whether the note was saved.
         async function saveNoteValue(date, field, value) {
-            if (!currentUser || !sbClient) return false;
+            if (!currentUser || !sbClient || viewingOther()) return false;
             const note = value.trim() || null;
             if (!trackingData[date]) trackingData[date] = { attended: false, listened: false, listened_notes: '', attended_notes: '' };
             const previous = trackingData[date][field];
@@ -706,7 +796,7 @@
         }
 
         async function bulkImportTracking() {
-            if (!currentUser) return;
+            if (!currentUser || viewingOther()) return;
             const field = document.getElementById('trackImportField').value;
             const raw = document.getElementById('trackImportInput').value;
             const resultEl = document.getElementById('trackImportResult');
@@ -749,20 +839,22 @@
                 sbClient.auth.getSession().then(async ({ data: { session } }) => {
                     currentUser = session?.user ?? null;
                     if (currentUser) {
-                        const [profileRes, trackingRes, votesRes] = await Promise.all([
-                            sbClient.from('profiles').select('username, created_at').eq('user_id', currentUser.id).single(),
-                            sbClient.from('show_tracking').select('show_date,attended,listened,listened_notes,attended_notes').eq('user_id', currentUser.id),
-                            sbClient.from('votes').select('song, show_date').eq('user_id', currentUser.id)
-                        ]);
-                        currentUsername = profileRes.data?.username || null;
-                        currentUserCreatedAt = profileRes.data?.created_at || null;
-                        trackingData = {};
-                        if (trackingRes.data) {
-                            for (const row of trackingRes.data) {
-                                trackingData[row.show_date] = { attended: row.attended, listened: row.listened, listened_notes: row.listened_notes || '', attended_notes: row.attended_notes || '' };
-                            }
+                        // user_roles only lets a user read their own row, and grants
+                        // come from SQL alone; the database's admin read policies are
+                        // what actually expose other users' data, not this flag.
+                        const { data: roleRow } = await sbClient.from('user_roles').select('role').eq('user_id', currentUser.id).maybeSingle();
+                        isAdmin = roleRow?.role === 'administrator';
+                        if (isAdmin) {
+                            const { data: all } = await sbClient.from('profiles').select('user_id, username').order('username');
+                            adminProfiles = (all || []).sort((a, b) => (a.username || '').localeCompare(b.username || '', undefined, { sensitivity: 'base' }));
                         }
-                        votesData = votesRes.data || [];
+                        const asId = new URLSearchParams(location.search).get('as');
+                        const target = isAdmin && asId && adminProfiles.some(p => p.user_id === asId) ? asId : currentUser.id;
+                        await loadProfileData(target);
+                        // the header shows who is logged in, not whose profile is on screen
+                        currentUsername = target === currentUser.id
+                            ? viewUsername
+                            : adminProfiles.find(p => p.user_id === currentUser.id)?.username || null;
                     }
                     updateHeaderAuth();
                     renderProfile();

@@ -8,3 +8,4 @@ sample-tracking-plan.md
 node_modules/
 package-lock.json
 UX-RECOMMENDATIONS.md
+migrations/004_admin_role.sql
