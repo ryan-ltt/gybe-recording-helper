@@ -235,7 +235,8 @@ let picksDragSrcIdx = null;
 
 Promise.all([
     fetch('setlists.json').then(r => r.json()),
-    BEST_RECORDINGS_READY
+    BEST_RECORDINGS_READY,
+    TAPERS_READY
 ]).then(([data]) => {
     shows = data;
     buildIndex();

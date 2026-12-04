@@ -2,23 +2,14 @@
 // Recordings carry `taper` and `mastered_by` name lists (setlists.json, filled in
 // by tapers.py). tapers.json's `accounts` links a taper name to a site username;
 // that's edited by hand.
-const TAPER_ACCOUNTS = {};   // taper name → username
-
-const TAPERS_READY = fetch('tapers.json')
-    .then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
-    .then(data => Object.assign(TAPER_ACCOUNTS, data.accounts || {}))
-    .catch(err => {
-        console.error('failed to load tapers.json', err);
-        return TAPER_ACCOUNTS;
-    });
-
+// TAPER_ACCOUNTS, TAPERS_IN_MEMORIAM and TAPERS_READY come from tapers-loader.js.
 const TAPER_CLAIM_NOTE = `is this you? if you have an account here, message <b>AyyCap</b> on discord to link your taper name to it.`;
 
 // A taper's name as a link to their page (#tapers?name=…). The name goes in a
 // data attribute, not the onclick, so names with quotes are safe.
 function taperLink(name) {
     const n = escapeHtml(name);
-    return `<a class="taper-link" href="#tapers?name=${encodeURIComponent(name)}" data-taper="${n}" title="everything ${n} taped" onclick="return onTaperLinkClick(event, this.dataset.taper)">${n}</a>`;
+    return `<a class="taper-link" href="#tapers?name=${encodeURIComponent(name)}" data-taper="${n}" title="everything ${n} taped" onclick="return onTaperLinkClick(event, this.dataset.taper)">${n}</a>${ripTag(name)}`;
 }
 
 function onTaperLinkClick(e, name) {
@@ -93,7 +84,7 @@ async function renderTapersTab(openName = '') {
             : '';
         return `<div class="era-block" id="tcard-${i}">
             <div class="era-header" onclick="toggleTaperCard(${i})">
-                <div><div class="era-title">${escapeHtml(t.name)}${accountTag}</div></div>
+                <div><div class="era-title">${escapeHtml(t.name)}${ripTag(t.name)}${accountTag}</div></div>
                 <div style="display:flex;align-items:center;gap:16px;">
                     <div class="era-meta">${meta.join(' · ')}</div>
                     <div class="era-toggle" id="ttoggle-${i}">+</div>
@@ -174,7 +165,7 @@ function renderTaperBody(i) {
         }).join('');
 
     const tab = (name, label) => `<button style="font-family:Monaco,'JetBrains Mono',monospace;font-size:12px;padding:5px 14px;border:none;background:none;cursor:pointer;border-bottom:3px solid ${active === name ? 'black' : 'transparent'};margin-bottom:-2px;${active === name ? 'font-weight:bold;' : ''}" onclick="switchTaperTab(${i},'${name}')">${label} (${t[name].length})</button>`;
-    const claim = TAPER_ACCOUNTS[t.name] ? '' : `<div class="dim" style="font-family:Monaco,'JetBrains Mono',monospace;font-size:11px;margin-top:16px;">${TAPER_CLAIM_NOTE}</div>`;
+    const claim = TAPER_ACCOUNTS[t.name] || TAPERS_IN_MEMORIAM.has(t.name) ? '' : `<div class="dim" style="font-family:Monaco,'JetBrains Mono',monospace;font-size:11px;margin-top:16px;">${TAPER_CLAIM_NOTE}</div>`;
     body.innerHTML = `
         <div class="taper-card-tabs" style="display:flex;gap:0;border-bottom:2px solid black;margin-bottom:12px;">
             ${tab('taped', 'taped')}${tab('mastered', 'mastered')}
