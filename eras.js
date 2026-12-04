@@ -90,6 +90,8 @@ function renderEraShowList(eraShows, filter, prefix = '', showLineage = false) {
                 const infoLines = [];
                 if (source)  infoLines.push(`<span class="muted">source:</span> ${source}`);
                 if (lineage && (lineage.length <= 80 || !source)) infoLines.push(`<span class="muted">lineage:</span> ${lineage}`);
+                const credits = recCreditsHtml(r);
+                if (credits) infoLines.push(credits);
                 const info = infoLines.length ? infoLines.join('<br>') : '<span class="muted">unknown</span>';
                 return `<div class="rec-lineage-row"><a ${recLinkAttrs(s.date, r)}>[${i+1}]</a><span class="rec-lineage">${info}</span></div>`;
               }).join('')}</div>`
@@ -109,6 +111,9 @@ function renderEraShowList(eraShows, filter, prefix = '', showLineage = false) {
         setlistText += mainSongs.join('<br>');
         if (s.length && s.songs.length) setlistText += `<br><span class="song-len" title="length of the preferred recording on archive.org">total ${formatDuration(s.length)}</span>`;
         if (s.note) setlistText += `<br><span class="muted" style="padding-left:16px;font-size:11px;white-space:pre-line;">${s.note}</span>`;
+        const creditLines = s.recordings.map((r, i) => [i, recCreditsHtml(r)]).filter(([, c]) => c);
+        if (creditLines.length && s.songs.length)
+            setlistText += `<div class="rec-credits">${creditLines.map(([i, c]) => `<div><a ${recLinkAttrs(s.date, s.recordings[i])}>[${i + 1}]</a> ${c}</div>`).join('')}</div>`;
         const id = 'sl-' + prefix + s.date.replace(/\W/g, '-');
         const td = trackingData[s.date] || { attended: false, listened: false };
         const isPast = s.date.replace(/[a-z]$/, '') <= new Date().toISOString().slice(0, 10);

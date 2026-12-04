@@ -25,6 +25,10 @@ jobs:
       - name: Apply human song timings
         run: python track_lengths.py
 
+      # …and edits to tapers.json (aliases, per-recording credit fixes)
+      - name: Apply taper credit fixes
+        run: python tapers.py
+
       - uses: actions/setup-node@v5
         with:
           node-version: '24'   # supabase-js realtime needs native WebSocket (Node 22+)

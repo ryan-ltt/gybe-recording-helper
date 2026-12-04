@@ -1,0 +1,78 @@
+{
+  "_readme": "Taper credits. aliases: spelling on archive.org (any case) -> the name shown on the site. recordings: archive.org id -> credits that replace what was read from archive.org (an empty list removes a credit). accounts: taper name (as shown on the site) -> site username. Run `python tapers.py` after editing aliases or recordings; accounts need no script.",
+  "aliases": {
+    "Joel C.": "Joel C",
+    "joel c": "Joel C",
+    "Kalki": "kalki",
+    "fizzletrie": "Fizzletrie",
+    "xolocausto": "Xolocausto",
+    "GVID": "gvid",
+    "Statdfelder": "Stadtfelder",
+    "Emmanuel": "emmanuel",
+    "tunic": "_tunic_",
+    "DIMENEW": "Dimenew",
+    "Big muff pi": "Big Muff Pi",
+    "bob": "Bob",
+    "Loughney": "loughney",
+    "Toucanite": "toucanite",
+    "Pr0le YYC": "Pr0leYYC",
+    "e!!!!!!!!!1!!!!!!!!1": "e!!!!!!1one!!!!eleven",
+    "e!!!!!!!!!!1!!!!!!!!!!1111111": "e!!!!!!1one!!!!eleven",
+    "Nico": "Nico L'Espérance",
+    "Atomjack": "Chris Bellew",
+    "mzelner": "Michael Zelner",
+    "Y.P": "YP",
+    "Y.P.": "YP",
+    "Yannick": "YP",
+    "josh puckett": "Josh Puckett",
+    "benoit lesieux": "Benoît Lesieux",
+    "mthrfckrrdmr": "Nico L'Espérance",
+    "Yann": "Yann Le Drezen",
+    "e-tremblay": "emmanuel"
+  },
+  "recordings": {
+    "gybe2024-10-18.mixdown": {
+      "taper": [
+        "Fizzletrie",
+        "Har_Jul MorbidTale",
+        "Hyper C8"
+      ]
+    },
+    "gybe2025-12-12.flac": {
+      "taper": [
+        "CuSO4"
+      ]
+    },
+    "gybe2024-04-20.cos11d": {
+      "taper": []
+    },
+    "gybe2022-04-17.frog": {
+      "mastered_by": [
+        "Nico L'Espérance"
+      ]
+    },
+    "gybe2022-03-08": {
+      "taper": [
+        "Greg Bem"
+      ]
+    }
+  },
+  "accounts": {
+    "Fizzletrie": "Fizzletrie",
+    "gvid": "gvid",
+    "Abibeur": "Abibeur",
+    "trowftd": "trowftd",
+    "DesertRat": "DesertRat",
+    "wuming_shi": "wuming_shi",
+    "bluekant": "bluekant",
+    "Pr0leYYC": "pr0leyyc",
+    "AtalantaFugiens": "atalantafugiens",
+    "Bart": "Bart-V-trad",
+    "Joel C": "joel",
+    "Alison": "alisonsinks",
+    "Nick Fleece": "nickfleece",
+    "Lucy Cynthia Cassettape Saint-Terra Moonlight": "LucyMoonlight",
+    "192000hertz": "192kHz",
+    "Nico L'Espérance": "mthrfckrrdmr"
+  }
+}

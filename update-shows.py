@@ -16,6 +16,8 @@
 #
 # New recordings get their length (archive.org file durations) stored, and show lengths
 # and human song timings are reapplied on every write — see track_lengths.py.
+# Taper / mastering credits are read from archive.org for new recordings, and
+# tapers.json's fixes are reapplied on every write — see tapers.py.
 
 import urllib.request
 import urllib.parse
@@ -28,6 +30,7 @@ import os
 from datetime import datetime
 
 import track_lengths
+import tapers
 
 BASE = 'https://gybecc.neocities.org/gybecc/'
 MONTHS = {
@@ -416,8 +419,10 @@ def fetch_archive_details(identifier):
                 if line and 2 < len(line) < 80:
                     songs.append(line)
 
+    taper, mastered_by = tapers.extract_credits(meta.get('metadata', {}))
     return {'lineage': lineage, 'source': source, 'songs': songs,
-            'length': track_lengths.recording_length(meta)}
+            'length': track_lengths.recording_length(meta),
+            'taper': taper, 'mastered_by': mastered_by}
 
 # ─── Main ────────────────────────────────────────────────────────────────────
 def main():
@@ -552,6 +557,10 @@ def main():
         entry['source'] = details['source'] or 'unknown'
         if details['length']:
             entry['length'] = details['length']
+        if details['taper']:
+            entry['taper'] = details['taper']
+        if details['mastered_by']:
+            entry['mastered_by'] = details['mastered_by']
 
         if date in show_by_date or date in {s['date'] for s in new_shows}:
             rec_updates.setdefault(date, []).append(entry)
@@ -602,6 +611,7 @@ def main():
             return
         print(f'Removed {len(pruned)} dead recording(s)')
         track_lengths.finalize(merged)
+        tapers.apply(merged)
         with open(JSON_PATH, 'w') as f:
             json.dump(merged, f, indent=2)
         print(f'Wrote setlists.json ({len(merged)} shows)')
@@ -664,6 +674,7 @@ def main():
     # Show/song lengths depend on the setlist and on every recording of the show,
     # so recompute after all of the above. Uses stored tracks only — no network.
     track_lengths.finalize(merged)
+    tapers.apply(merged)
 
     with open(JSON_PATH, 'w') as f:
         json.dump(merged, f, indent=2)
@@ -720,6 +731,7 @@ def do_backfill_lineage():
         return
 
     track_lengths.finalize(shows)
+    tapers.apply(shows)
     with open(JSON_PATH, 'w') as f:
         json.dump(shows, f, indent=2)
     print(f'Wrote setlists.json')
@@ -784,6 +796,7 @@ def do_prune_only():
         return
 
     track_lengths.finalize(shows)
+    tapers.apply(shows)
     with open(JSON_PATH, 'w') as f:
         json.dump(shows, f, indent=2)
     print(f'Wrote setlists.json ({len(shows)} shows)')

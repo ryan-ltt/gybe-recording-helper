@@ -255,6 +255,7 @@
         }
         a.show-link:hover { text-decoration-style: solid; color: inherit; }
         html.dark a.show-link, html.dark a.show-link:hover { color: inherit; }
+        html.dark a.taper-link, html.dark a.taper-link:hover { color: inherit; }
         .results { margin-top: 8px; }
         .result-show {
             border: 2px solid black;
@@ -762,6 +763,22 @@
         .rec-lineage-row a:hover { color: #004499; }
         .rec-lineage-row a.best-rec { margin-left: -3px; }
         .rec-lineage { font-size: 11px; color: #555; }
+        /* taper credits */
+        a.taper-link { color: inherit; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+        a.taper-link:hover { text-decoration-style: solid; }
+        .recordings a.taper-link { display: inline; margin: 0; border-bottom: none; color: inherit; }
+        .recordings .rec-credit { color: #888; font-size: 11px; margin: 0 14px 0 -5px; }
+        .rec-lineage-row a.taper-link { color: inherit; border-bottom: none; white-space: normal; }
+        .rec-credits { margin-top: 6px; color: #555; }
+        html.dark .rec-credits { color: inherit; }
+        html.dark .rec-credits a:not(.taper-link) { color: #6aadff; border-bottom-color: #6aadff; }
+        .rec-credits a:not(.taper-link) { color: #0066cc; text-decoration: none; border-bottom: 1px solid #0066cc; }
+        .user-taper-tag { font-size: 12px; font-weight: normal; color: #555; margin-left: 12px; }
+        html.dark .user-taper-tag { color: #b8ccd6; }
+        #tapersContainer .era-body { font-family: Monaco, 'JetBrains Mono', monospace; font-size: 12px; }
+        .taper-rec-setlist { margin-top: 6px; padding-top: 4px; border-top: 1px solid #eee; }
+        html.dark .taper-rec-setlist { border-top-color: #2c3e50; }
+        .taper-sub { margin: 4px 0 10px 0; font-size: 12px; }
         .era-show-toggle { cursor: pointer; color: #999; font-size: 14px; padding: 0 4px; user-select: none; }
         .era-show-toggle:hover { color: black; }
         .era-show-setlist {
@@ -1442,6 +1459,7 @@
         html.dark .rec-lineage-row { border-top-color: #2c3e50; }
         html.dark .rec-lineage-row a { color: #6aadff; border-bottom-color: #6aadff; }
         html.dark .rec-lineage-row a:hover { color: #8fc4ff; }
+        html.dark .rec-lineage-row a.taper-link, html.dark .recordings a.taper-link { color: inherit; border-bottom: none; }
         html.dark .rec-lineage { color: #b8ccd6; }
         html.dark .era-show-toggle { color: #b8ccd6; }
         html.dark .era-show-toggle:hover { color: #eaf2f5; }
@@ -1572,6 +1590,7 @@
             <button class="subtab-btn" role="tab" data-tab="picks" onclick="switchTab('picks')" hidden data-label="picks">picks</button>
             <button class="subtab-btn" role="tab" data-tab="best-versions" onclick="switchTab('best-versions')" hidden data-label="best versions">best versions</button>
             <button class="subtab-btn" role="tab" data-tab="users" onclick="switchTab('users')" hidden data-label="users">users</button>
+            <button class="subtab-btn" role="tab" data-tab="tapers" onclick="switchTab('tapers')" hidden data-label="tapers">tapers</button>
             <button class="subtab-btn" role="tab" data-tab="predictions" onclick="switchTab('predictions')" hidden data-label="predictions">predictions</button>
         </div>
         </div></nav>
@@ -1741,6 +1760,30 @@
             <div id="versionsContent"></div>
         </div>
 
+        <!-- TAPERS TAB -->
+        <div class="tab-panel" id="tab-tapers">
+            <p style="font-family:Monaco, 'JetBrains Mono', monospace;font-size:13px;color:inherit;margin:0 0 12px 0;">people credited as taping or mastering a recording on archive.org. if you want your account linked and it's not already, message AyyCap on discord</p>
+            <div style="margin-bottom:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+                <input type="text" class="search-box" id="tapersFilter" placeholder="filter by name..." oninput="filterTapers(this.value)" style="margin:0;flex:1;min-width:160px;">
+                <div style="display:flex;align-items:center;gap:6px;font-family:Monaco,'JetBrains Mono',monospace;font-size:12px;color:inherit;">
+                    sort by:
+                    <select id="tapersSort" onchange="renderTapersTab()" style="font-family:Monaco,'JetBrains Mono',monospace;font-size:12px;border:1px solid #ccc;padding:2px 4px;">
+                        <option value="recordings">recordings</option>
+                        <option value="name">name</option>
+                    </select>
+                </div>
+                <label class="switch-label" style="font-family:Monaco, 'JetBrains Mono', monospace;font-size:12px;color:inherit;display:flex;align-items:center;gap:8px;cursor:pointer;">
+                    <div class="toggle-switch">
+                        <input type="checkbox" id="tapersShowOneOff" onchange="toggleTapersOneOff(this.checked)">
+                        <span class="toggle-slider"></span>
+                    </div>
+                    <span>show one-off tapers<span id="tapersOneOffCount" class="muted"></span></span>
+                </label>
+            </div>
+            <div id="tapersContainer"></div>
+            <script>document.getElementById('tapersShowOneOff').checked = localStorage.getItem('tapersShowOneOff') === '1';</script>
+        </div>
+
         <!-- USERS TAB -->
         <div class="tab-panel" id="tab-users">
             <p style="font-family:Monaco, 'JetBrains Mono', monospace;font-size:13px;color:inherit;margin:0 0 12px 0;">users who have made their profile public. <span id="usersPublicNote"></span></p>
@@ -1874,6 +1917,7 @@
     <script src="discover.js"></script>
     <script src="note-autosave.js"></script>
     <script src="eras.js"></script>
+    <script src="tapers.js"></script>
     <script src="versions.js"></script>
     <script src="picks.js"></script>
     <script src="predictions.js"></script>

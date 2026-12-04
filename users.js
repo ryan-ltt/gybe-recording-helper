@@ -23,13 +23,13 @@ function updateUsersPublicNote() {
 window.addEventListener('pageshow', e => {
     if (!e.persisted || !usersLoaded) return;
     usersLoaded = false;
-    if (document.getElementById('tab-users').classList.contains('active')) loadUsers();
+    if (document.getElementById('tab-users').classList.contains('active')) usersLoadPromise = loadUsers();
 });
 
 async function loadUsers() {
     usersLoaded = true;
     const container = document.getElementById('usersContainer');
-    await BEST_RECORDINGS_READY;
+    await Promise.all([BEST_RECORDINGS_READY, TAPERS_READY]);
 
     const { data: profiles, error } = sbClient
         ? await sbClient.from('profiles').select('user_id, username, created_at').eq('is_public', true).order('created_at', { ascending: true })
@@ -99,9 +99,11 @@ function renderUsers(profiles) {
         const attendedCount = attendedDates.length;
         const listenedCount = listenedDates.length;
         const uid = p.user_id.replace(/-/g, '');
+        const taperNames = tapersForUsername(p.username);
+        const taperTag = taperNames.length ? `<span class="user-taper-tag">taper: ${taperNames.map(taperLink).join(', ')}</span>` : '';
         return `<div class="era-block" id="ucard-${uid}">
             <div class="era-header" onclick="toggleUser('${uid}')">
-                <div><div class="era-title">${p.username}</div></div>
+                <div><div class="era-title">${p.username}${taperTag}</div></div>
                 <div style="display:flex;align-items:center;gap:16px;">
                     <div class="era-meta">${attendedCount} attended · ${listenedCount} listened</div>
                     <div class="era-toggle" id="utoggle-${uid}">+</div>
@@ -298,7 +300,7 @@ function sortUsers(by) {
 function filterUsers(query) {
     const q = query.toLowerCase().trim();
     document.querySelectorAll('#usersContainer .era-block').forEach(card => {
-        const username = card.querySelector('.era-title').textContent.toLowerCase();
+        const username = card.querySelector('.era-title').firstChild.textContent.toLowerCase();   // not the taper tag
         card.style.display = (!q || username.includes(q)) ? '' : 'none';
     });
 }

@@ -94,7 +94,7 @@ function renderShowCard(show, labelHtml, highlightSet) {
 
     const bestId = BEST_RECORDINGS[show.date];
     const recHtml = show.recordings && show.recordings.length > 0
-        ? `<div class="recordings"><span class="rec-label">recordings:</span>${show.recordings.map((r, i) => `<a ${recLinkAttrs(show.date, r)}>[${i + 1}] archive.org</a>${r.length ? `<span class="rec-len">${formatDuration(r.length)}</span>` : ''}`).join('')}</div>`
+        ? `<div class="recordings"><span class="rec-label">recordings:</span>${show.recordings.map((r, i) => `<a ${recLinkAttrs(show.date, r)}>[${i + 1}] archive.org</a>${r.length ? `<span class="rec-len">${formatDuration(r.length)}</span>` : ''}${r.taper?.length ? `<span class="rec-credit">${recCreditsHtml(r, { mastered: false })}</span>` : ''}`).join('')}</div>`
         : '';
 
     return `<div class="result-show">
@@ -115,7 +115,7 @@ function renderShowCard(show, labelHtml, highlightSet) {
 // #shows?show=2003-07-15. Each tab keeps its own query while you're elsewhere.
 const TAB_GROUPS = {
     explore: ['song-finder', 'shows', 'discover', 'lengths'],
-    community: ['picks', 'best-versions', 'users', 'predictions'],
+    community: ['picks', 'best-versions', 'users', 'tapers', 'predictions'],
 };
 // Hashes the tabs used to have, so old links and bookmarks still land right.
 const OLD_TAB_NAMES = { finder: 'song-finder', eras: 'shows', length: 'lengths', versions: 'best-versions' };
@@ -147,6 +147,8 @@ function setTabQuery(tab, params) {
 function restoreTabState(tab, params) {
     if (tab === 'song-finder' && params.has('songs')) restoreFinderFromParams(params);
     if (tab === 'shows' && params.get('show')) openShowInEras(params.get('show'));
+    if (tab === 'tapers') renderTapersTab(params.get('name') || '');
+    if (tab === 'users' && params.get('user')) openUserCard(params.get('user'));
 }
 
 // Open whatever the current URL describes: on first load and when the hash is
@@ -186,7 +188,8 @@ function switchTab(name) {
     if (name === 'lengths' && typeof renderStatsTab === 'function') renderStatsTab();
     if (name === 'best-versions' && !currentVersionSong) loadSongVoteCounts().then(renderVersionsTab);
     if (name === 'shows' && currentUser && !trackingLoaded) loadTrackingThenBuild();
-    if (name === 'users' && !usersLoaded) loadUsers();
+    if (name === 'users' && !usersLoaded) usersLoadPromise = loadUsers();
+    if (name === 'tapers' && !document.getElementById('tapersContainer').childElementCount) renderTapersTab(new URLSearchParams(tabQuery.tapers || '').get('name') || '');
     if (name === 'picks' && !picksLoaded) loadPicks();
     if (name === 'predictions' && typeof initPredictions === 'function') initPredictions();
 }
