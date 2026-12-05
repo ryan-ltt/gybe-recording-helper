@@ -188,6 +188,7 @@ function buildAvgSetlist(excludeDates) {
     let total = 0;
     for (let i = 0; i < shows.length; i++) {
         if (!excludeDates.has(shows[i].date)) continue;
+        if (showSongSets[i].size === 0) continue;   // no known setlist: nothing to average
         total++;
         for (const s of showSongSets[i]) songCounts.set(s, (songCounts.get(s) || 0) + 1);
     }
@@ -224,6 +225,13 @@ function discoverShows() {
 
     if (!isVirtualSeed) {
         seedSongs = showSongSets[seedIdx];
+        if (seedSongs.size === 0) {
+            resultsDiv.innerHTML = '<p class="no-results">that show has no known setlist, so there is nothing to compare. pick another seed.</p>';
+            graphDiv.style.display = 'none';
+            document.getElementById('discoverGraphControls').style.display = 'none';
+            document.getElementById('discoverGraphCard').style.display = 'none';
+            return;
+        }
     } else {
         avgSetlist = buildAvgSetlist(excludeDates);
         if (!avgSetlist) {
@@ -239,9 +247,11 @@ function discoverShows() {
         if (recordingsOnly && show.recordings.length === 0) continue;
 
         const candidateSongs = showSongSets[i];
+        // no known setlist (unrecorded setlists, upcoming shows): it can't be
+        // compared, and scoring it 0 listed it as "100% different"
+        if (candidateSongs.size === 0) continue;
 
         if (isVirtualSeed) {
-            if (candidateSongs.size === 0) { candidates.push({ idx: i, jaccard: 0, shared: 0 }); continue; }
             let weightedIntersection = 0, shared = 0;
             for (const s of candidateSongs) {
                 if (avgSetlist.weights.has(s)) { weightedIntersection += avgSetlist.weights.get(s); shared++; }
@@ -249,7 +259,6 @@ function discoverShows() {
             const overlap = weightedIntersection / Math.sqrt(avgSetlist.totalWeight * candidateSongs.size);
             candidates.push({ idx: i, jaccard: overlap, shared });
         } else {
-            if (candidateSongs.size === 0) { candidates.push({ idx: i, jaccard: 0, shared: 0 }); continue; }
             let intersection = 0;
             for (const s of candidateSongs) { if (seedSongs.has(s)) intersection++; }
             const overlap = intersection / Math.sqrt(seedSongs.size * candidateSongs.size);
@@ -300,15 +309,22 @@ function discoverShows() {
 }
 
 // ─── DISCOVER GRAPH ────────────────────────────────────────────────────────
+// One table for the node colours and the legend, so they can't disagree. Each
+// band runs from the year after the previous band's `upTo` through its own. The
+// labels skip the years with no shows (2004–2009, 2020–2021).
+const ERA_BANDS = [
+    { upTo: 1999,     label: '1997–1999', color: '#e74c3c' },   // red
+    { upTo: 2003,     label: '2000–2003', color: '#e67e22' },   // orange
+    { upTo: 2012,     label: '2010–2012', color: '#f1c40f' },   // yellow
+    { upTo: 2016,     label: '2013–2016', color: '#27ae60' },   // green
+    { upTo: 2019,     label: '2017–2019', color: '#16a085' },   // teal
+    { upTo: 2023,     label: '2022–2023', color: '#2980b9' },   // blue
+    { upTo: Infinity, label: '2024–2026', color: '#8e44ad' },   // purple
+];
+
 function eraColor(date) {
     const y = parseInt(date.slice(0, 4));
-    if (y <= 1999) return '#e74c3c'; // red
-    if (y <= 2003) return '#e67e22'; // orange
-    if (y <= 2012) return '#f1c40f'; // yellow
-    if (y <= 2016) return '#27ae60'; // green
-    if (y <= 2019) return '#16a085'; // teal
-    if (y <= 2023) return '#2980b9'; // blue
-    return '#8e44ad';                // purple
+    return ERA_BANDS.find(b => y <= b.upTo).color;
 }
 
 function renderDiscoverGraph(candidates, discoverMode, virtualSeedCount = null) {
@@ -441,15 +457,7 @@ function renderDiscoverGraph(candidates, discoverMode, virtualSeedCount = null) 
         ;
 
     // Legend
-    const legendData = [
-        { label: '1997–1999', color: '#e74c3c' },
-        { label: '2000–2003', color: '#e67e22' },
-        { label: '2010–2012', color: '#f1c40f' },
-        { label: '2013–2016', color: '#27ae60' },
-        { label: '2017–2019', color: '#16a085' },
-        { label: '2022–2023', color: '#2980b9' },
-        { label: '2024–2026', color: '#8e44ad' },
-    ];
+    const legendData = ERA_BANDS;
     const legend = svg.append('g').attr('transform', 'translate(10, 10)');
     legendData.forEach((d, i) => {
         const row = legend.append('g').attr('transform', `translate(0, ${i * 18})`);

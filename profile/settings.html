@@ -259,8 +259,33 @@
             if (newUsername === currentUsername) { msg.className = 'profile-msg ok'; msg.textContent = 'no change.'; return; }
             const { data: existing } = await sbClient.from('profiles').select('user_id').eq('username', newUsername).neq('user_id', currentUser.id).single();
             if (existing) { msg.className = 'profile-msg err'; msg.textContent = 'username already taken.'; return; }
+
+            // An account with no email logs in with the hidden address
+            // <username>@no-email.local (see doLogin in index.js), so that
+            // address has to follow the username or the next login fails.
+            const oldAuthEmail = currentUser.email || '';
+            const placeholder = oldAuthEmail.endsWith('@no-email.local');
+            if (placeholder) {
+                const newAuthEmail = `${newUsername.toLowerCase()}@no-email.local`;
+                const { data, error: authErr } = await sbClient.auth.updateUser({ email: newAuthEmail });
+                // if the project requires confirming email changes, the change is
+                // only pending (it can never be confirmed at a fake address)
+                if (authErr || (data?.user?.email || '').toLowerCase() !== newAuthEmail) {
+                    msg.className = 'profile-msg err';
+                    msg.textContent = `couldn't update your login${authErr ? ': ' + authErr.message : ''}. username not changed.`;
+                    return;
+                }
+                currentUser = data.user;
+            }
+
             const { error } = await sbClient.from('profiles').update({ username: newUsername }).eq('user_id', currentUser.id);
-            if (error) { msg.className = 'profile-msg err'; msg.textContent = error.message; return; }
+            if (error) {
+                if (placeholder) {
+                    const { data } = await sbClient.auth.updateUser({ email: oldAuthEmail });
+                    if (data?.user) currentUser = data.user;
+                }
+                msg.className = 'profile-msg err'; msg.textContent = error.message; return;
+            }
             currentUsername = newUsername;
             updateHeaderAuth();
             msg.className = 'profile-msg ok';

@@ -5,6 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>profile — gybe recording helper</title>
     <script>if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark');</script>
+    <script>
+        // Password-reset links used to point here, and Supabase falls back to
+        // here too if settings.html isn't on its redirect allowlist. Only
+        // settings.html asks for the new password, so hand the link over before
+        // the Supabase client reads the token from the URL.
+        if (/[#&?]type=recovery(&|$)/.test(location.hash + location.search)) {
+            location.replace('/profile/settings.html' + location.search + location.hash);
+        }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
     <script src="/config.js" onerror="void 0"></script>
@@ -835,15 +844,24 @@
                 const existing = trackingData[date] || { attended: false, listened: false, listened_notes: null, attended_notes: null };
                 return { user_id: currentUser.id, show_date: date, attended: existing.attended, listened: existing.listened, listened_notes: existing.listened_notes || null, attended_notes: existing.attended_notes || null, [field]: true };
             });
+            resultEl.textContent = 'importing…';
+            const { error } = await sbClient.from('show_tracking').upsert(rows, { onConflict: 'user_id,show_date' });
+            if (error) {
+                // nothing was saved, so leave the page as it was
+                resultEl.textContent = `import failed: ${error.message}`;
+                return;
+            }
             for (const row of rows) {
                 if (!trackingData[row.show_date]) trackingData[row.show_date] = { attended: false, listened: false };
                 trackingData[row.show_date][field] = true;
             }
-            await sbClient.from('show_tracking').upsert(rows, { onConflict: 'user_id,show_date' });
             let msg = `imported ${matched.length} show${matched.length !== 1 ? 's' : ''}.`;
             if (unmatched.length > 0) msg += ` unrecognized: ${unmatched.join(', ')}`;
-            resultEl.textContent = msg;
             renderProfile();
+            // the re-render rebuilt the import box; reopen it to show the result
+            document.querySelector('details.track-import')?.setAttribute('open', '');
+            const newResultEl = document.getElementById('trackImportResult');
+            if (newResultEl) newResultEl.textContent = msg;
         }
 
         // Init

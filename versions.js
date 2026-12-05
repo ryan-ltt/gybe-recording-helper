@@ -155,13 +155,13 @@ async function loadVersionsForSong(song) {
             const username = usernameMap[c.user_id] || 'user';
             const time = new Date(c.created_at).toLocaleDateString();
             const deleteBtn = (currentUser && currentUser.id === c.user_id)
-                ? `<span class="comment-delete" onclick='deleteComment(${JSON.stringify(c.id)}, ${JSON.stringify(song)})'>delete</span>`
+                ? `<span class="comment-delete" onclick="deleteComment(${jsAttr(c.id)}, ${jsAttr(song)})">delete</span>`
                 : '';
             return `<div class="comment-row"><span class="comment-author">${username}</span><span class="comment-body">${escapeHtml(c.body)}</span><span class="comment-time">${time}</span>${deleteBtn}</div>`;
         }).join('');
 
         const commentInputHtml = currentUser
-            ? `<div class="comment-input-row"><textarea id="commentInput-${date}" placeholder="add a comment..."></textarea><button onclick='postComment(${JSON.stringify(song)}, ${JSON.stringify(date)})'>post</button></div>`
+            ? `<div class="comment-input-row"><textarea id="commentInput-${date}" placeholder="add a comment..."></textarea><button onclick="postComment(${jsAttr(song)}, ${jsAttr(date)})">post</button></div>`
             : `<p class="comment-login-prompt"><a onclick="showAuthModal()" style="cursor:pointer;color:black;text-decoration:underline;">log in</a> to comment</p>`;
 
         html += `<div class="version-block">
@@ -172,7 +172,7 @@ async function loadVersionsForSong(song) {
                     ${submittedByHtml}
                 </div>
                 <div class="vote-area">
-                    <button class="vote-btn${isVoted ? ' voted' : ''}" onclick='castVote(${JSON.stringify(song)}, ${JSON.stringify(date)}, ${isVoted})' title="${voteTitle}">▲</button>
+                    <button class="vote-btn${isVoted ? ' voted' : ''}" onclick="castVote(${jsAttr(song)}, ${jsAttr(date)}, ${isVoted})" title="${voteTitle}">▲</button>
                     <span class="vote-count">${voteCount}</span>
                 </div>
             </div>
@@ -184,13 +184,13 @@ async function loadVersionsForSong(song) {
     const addFormInner = !currentUser
         ? `<p style="font-family:Monaco,'JetBrains Mono',monospace;font-size:12px;color:inherit;margin:0;"><a onclick="showAuthModal()" style="cursor:pointer;color:black;text-decoration:underline;">log in</a> to add a favourite.</p>`
         : `${userVoteDate ? `<div class="versions-submit-note">you currently voted for ${userVoteDate}. adding a new favourite will move your vote.</div>` : ''}<div class="show-search-wrap" style="max-width:460px;margin-bottom:8px;">
-            <input type="text" class="show-search-box" id="versionSubmitSearch" placeholder="search by date or venue..." oninput='onVersionSubmitSearch(${JSON.stringify(song)})' onblur="closeVersionSubmitDropdown()" autocomplete="off">
+            <input type="text" class="show-search-box" id="versionSubmitSearch" placeholder="search by date or venue..." oninput="onVersionSubmitSearch(${jsAttr(song)})" onblur="closeVersionSubmitDropdown()" autocomplete="off">
             <div class="show-dropdown" id="versionSubmitDropdown"></div>
         </div>
         <div id="versionSubmitSelected"></div>
-        <button class="find-btn" style="margin-top:8px;font-size:13px;padding:8px 18px;" onclick='submitVersion(${JSON.stringify(song)})' id="versionSubmitBtn" disabled>submit</button>`;
+        <button class="find-btn" style="margin-top:8px;font-size:13px;padding:8px 18px;" onclick="submitVersion(${jsAttr(song)})" id="versionSubmitBtn" disabled>submit</button>`;
 
-    html += `<button class="add-favourite-btn" onclick='toggleAddFavourite(${JSON.stringify(song)})'>+ add new favourite</button>
+    html += `<button class="add-favourite-btn" onclick="toggleAddFavourite(${jsAttr(song)})">+ add new favourite</button>
         <div class="add-favourite-form" id="addFavouriteForm">${addFormInner}</div>`;
 
     content.innerHTML = html;
@@ -212,7 +212,7 @@ function onVersionSubmitSearch(song) {
     }
     if (matches.length === 0) { dropdown.style.display = 'none'; return; }
     dropdown.innerHTML = matches.map(i =>
-        `<div class="show-dropdown-item" onmousedown='setVersionSubmitShow(${JSON.stringify(song)}, ${JSON.stringify(shows[i].date)})'>${shows[i].date}${shows[i].venue ? ' - ' + shows[i].venue : ''}</div>`
+        `<div class="show-dropdown-item" onmousedown="setVersionSubmitShow(${jsAttr(song)}, ${jsAttr(shows[i].date)})">${shows[i].date}${shows[i].venue ? ' - ' + shows[i].venue : ''}</div>`
     ).join('');
     dropdown.style.display = 'block';
 }

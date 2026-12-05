@@ -107,6 +107,16 @@
             </div>`);
           }
 
+          if (entry.announced_shows?.length) {
+            const items = entry.announced_shows.map(s =>
+              `<li><span class="item-date">${s.date}</span>${s.venue ? `<span class="item-venue">${s.venue}</span>` : ''}${s.note ? ` <span class="item-id">(${s.note})</span>` : ''}</li>`
+            ).join('');
+            sections.push(`<div class="changelog-section">
+              <div class="section-label">Announced shows</div>
+              <ul>${items}</ul>
+            </div>`);
+          }
+
           if (entry.new_recordings?.length) {
             const items = entry.new_recordings.map(r =>
               `<li><span class="item-date">${r.show_date}</span>${r.venue ? `<span class="item-venue">${r.venue}</span>` : ''}

@@ -239,6 +239,16 @@ def write_changelog(timestamp, new_shows, rec_updates, pruned, resolved_shows=No
             for s in all_new_shows
         ]
 
+    # Shows dated after today with no setlist yet. Once gybecc fills in the
+    # setlist they come back as resolved_shows and are logged as new shows.
+    today = timestamp[:10]
+    announced = [s for s in new_shows if not s.get('songs') and s['date'] > today]
+    if announced:
+        entry['announced_shows'] = [
+            {'date': s['date'], 'venue': s['venue'], **({'note': s['note']} if s.get('note') else {})}
+            for s in announced
+        ]
+
     if rec_updates:
         entry['new_recordings'] = [
             {'show_date': r.get('show_date', date), 'venue': r.get('venue', ''), 'id': r['id'], 'title': r['title']}
@@ -249,7 +259,7 @@ def write_changelog(timestamp, new_shows, rec_updates, pruned, resolved_shows=No
     if pruned:
         entry['removed_recordings'] = pruned  # already {date, venue, id}
 
-    if len(entry) == 1:  # only 'date' key — nothing to record
+    if len(entry) == 1:  # only 'timestamp' key — nothing to record
         return
 
     changelog = []

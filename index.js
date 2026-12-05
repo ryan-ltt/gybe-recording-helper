@@ -40,6 +40,13 @@ function escapeHtml(text) {
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+// A value as a JS literal inside a double-quoted inline handler:
+// onclick="fn(${jsAttr(song)})". Safe for quotes and apostrophes
+// ("macrimmon's lament"), which break a JSON.stringify in onclick='…'.
+function jsAttr(value) {
+    return escapeHtml(JSON.stringify(value));
+}
+
 // Brief error banner for failed saves; replaces any banner already showing.
 function notifyError(msg) {
     let el = document.getElementById('errorToast');
@@ -371,7 +378,7 @@ async function sendPasswordReset() {
         email = data.email;
     }
 
-    const redirectTo = window.location.origin + '/profile';
+    const redirectTo = window.location.origin + '/profile/settings.html';   // settings.html handles PASSWORD_RECOVERY
     const { error } = await sbClient.auth.resetPasswordForEmail(email, { redirectTo });
     if (error) { msg.className = 'error'; msg.textContent = error.message; return; }
     msg.className = 'success';

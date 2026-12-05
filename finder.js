@@ -474,19 +474,22 @@ function findShows() {
         for (let i = 0; i < shows.length; i++) {
             if (!keep(shows[i])) continue;
             const canonSongs = shows[i].songs.map(normalizeSong);
+            // a sub-song also matches its parent's slot (piss crowns → behemoth),
+            // as it does in "any order" and for opener/closer
+            const hits = (canon, song) => canon === song || (canon !== null && PART_OF[song] === canon);
             let matches = false;
             if (orderMode === 'ordered') {
                 // subsequence check: query songs appear in order, gaps allowed
                 let qi = 0;
                 for (const canon of canonSongs) {
-                    if (canon === query[qi]) qi++;
+                    if (hits(canon, query[qi])) qi++;
                     if (qi === query.length) { matches = true; break; }
                 }
             } else {
                 // back-to-back: query songs appear consecutively in order
                 outer: for (let j = 0; j <= canonSongs.length - query.length; j++) {
                     for (let k = 0; k < query.length; k++) {
-                        if (canonSongs[j + k] !== query[k]) continue outer;
+                        if (!hits(canonSongs[j + k], query[k])) continue outer;
                     }
                     matches = true;
                     break;

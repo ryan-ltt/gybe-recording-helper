@@ -689,5 +689,20 @@
         "title": "Godspeed You! Black Emperor Live at St. John's Church on 2000-12-02"
       }
     ]
+  },
+  {
+    "timestamp": "2026-12-05 16:55:01",
+    "announced_shows": [
+      {
+        "date": "2027-02-13",
+        "venue": "powerhouse arts, brooklyn, ny",
+        "note": "maximum sound"
+      },
+      {
+        "date": "2027-02-14",
+        "venue": "powerhouse arts, brooklyn, ny",
+        "note": "maximum sound"
+      }
+    ]
   }
 ]

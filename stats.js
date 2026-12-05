@@ -15,8 +15,8 @@ const statsTile = (label, value) =>
 
 // One performance (or show) in a longest/shortest list; opens it on the shows tab.
 const statsPerfRow = t => {
-    const open = JSON.stringify(t.show.date);
-    return `<li tabindex="0" role="link" title="open in shows" onclick='openShowInEras(${open})' onkeydown='if (event.key === "Enter") openShowInEras(${open})'>`
+    const open = jsAttr(t.show.date);
+    return `<li tabindex="0" role="link" title="open in shows" onclick="openShowInEras(${open})" onkeydown="if (event.key === 'Enter') openShowInEras(${open})">`
         + `<span class="stats-perf-len">${formatDuration(t.len)}</span><span class="stats-perf-date">${t.date}</span>`
         + `<span class="muted stats-perf-venue" title="${t.show.venue}">${t.show.venue}</span></li>`;
 };
@@ -120,7 +120,7 @@ function renderStatsTable() {
         const arrow = c.key === key ? (dir > 0 ? ' ▲' : ' ▼') : '';
         return `<th class="${c.num ? 'num' : ''}"${c.title ? ` title="${c.title}"` : ''} onclick="sortStats('${c.key}')">${c.label}${arrow}</th>`;
     }).join('');
-    const body = rows.map(r => `<tr onclick='openStatsSong(${JSON.stringify(r.song)})'>${STATS_COLUMNS.map(c => {
+    const body = rows.map(r => `<tr onclick="openStatsSong(${jsAttr(r.song)})">${STATS_COLUMNS.map(c => {
         const v = r[c.key];
         const text = v == null ? '<span class="muted">—</span>' : c.dur ? formatDuration(v) : v;
         return `<td class="${c.num ? 'num' : ''} ${c.cls || ''}">${text}</td>`;
