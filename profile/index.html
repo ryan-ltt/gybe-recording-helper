@@ -123,6 +123,10 @@
 
         /* Song stats — reuses the .year-group card shell */
         .song-stats-actions { margin-top: 10px; }
+        .song-stats-toggle { display: flex; border-bottom: 1px solid black; margin-bottom: 8px; }
+        .song-stats-toggle .tab-btn { font-size: 11px; padding: 4px 12px; }
+        .song-stats-hint { font-family: Monaco, 'JetBrains Mono', monospace; font-size: 10px; margin-bottom: 4px; }
+        html.dark .song-stats-toggle { border-bottom-color: #2c3e50; }
         .copy-btn { padding: 2px 10px; font-size: 11px; border-width: 1px; }
         .song-stat-row {
             display: flex;
@@ -347,6 +351,8 @@
         let activeTab = 'attended';
         let songStatsOpen = false; // keep the card expanded across tab switches
         let songStatsText = ''; // plain-text tally, built alongside the rendered rows
+        let songStatsUnseen = false; // song stats toggle: songs played live that this profile hasn't caught
+        const livePlayCounts = {}; // canonical song → times played across every show in setlists.json
 
         // Build a date→show lookup from setlists data
         const showByDate = {};
@@ -493,7 +499,7 @@
 
         function switchTab(tab) {
             activeTab = tab;
-            document.querySelectorAll('.tab-btn').forEach(btn => {
+            document.querySelectorAll('.tab-nav .tab-btn').forEach(btn => {
                 btn.classList.toggle('active', btn.textContent.startsWith(tab));
             });
             renderSongStats();
@@ -562,15 +568,26 @@
                 return;
             }
 
-            const max = rows[0][1];
             const label = activeTab === 'attended' ? 'seen' : 'heard';
-            songStatsText = rows.map(([song, n]) => `${song} ${n}x`).join('\n');
-            const body = rows.map(([song, n]) =>
-                `<div class="song-stat-row">
-                    <span class="song-stat-name">${song}</span>
-                    <span class="song-stat-bar"><div style="width:${(n / max) * 100}%"></div></span>
-                    <span class="song-stat-count">${n}x</span>
-                </div>`
+
+            // never seen/heard: songs the band has played live that none of this
+            // tab's shows include, most-played first; the count is live plays overall
+            const unseenRows = Object.entries(livePlayCounts)
+                .filter(([song]) => !counts[song])
+                .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+            const shown = songStatsUnseen ? unseenRows : rows;
+            const max = shown.length ? shown[0][1] : 1;
+            songStatsText = shown.map(([song, n]) => `${song} ${n}x`).join('\n');
+            const body = shown.length
+                ? shown.map(([song, n]) =>
+                    `<div class="song-stat-row">
+                        <span class="song-stat-name">${song}</span>
+                        <span class="song-stat-bar"><div style="width:${(n / max) * 100}%"></div></span>
+                        <span class="song-stat-count"${songStatsUnseen ? ` title="played live ${n} time${n !== 1 ? 's' : ''}"` : ''}>${n}x</span>
+                    </div>`).join('')
+                : `<div class="song-stat-row muted">every song played live has been ${label}.</div>`;
+            const toggleOpts = [[false, label], [true, `never ${label}`]].map(([val, text]) =>
+                `<button class="tab-btn${songStatsUnseen === val ? ' active' : ''}" onclick="setSongStatsUnseen(${val})">${text}${val ? ` (${unseenRows.length})` : ` (${rows.length})`}</button>`
             ).join('');
 
             el.innerHTML = `<div class="year-group">
@@ -582,12 +599,19 @@
                     </div>
                 </div>
                 <div class="year-body${songStatsOpen ? ' open' : ''}" id="ybody-songstats">
+                    <div class="song-stats-toggle">${toggleOpts}</div>
+                    ${songStatsUnseen && unseenRows.length ? `<div class="dim song-stats-hint">count = times played live overall</div>` : ''}
                     ${body}
                     <div class="song-stats-actions">
-                        <button class="find-btn secondary-btn copy-btn" onclick="copySongStats(this)">copy</button>
+                        ${shown.length ? `<button class="find-btn secondary-btn copy-btn" onclick="copySongStats(this)">copy</button>` : ''}
                     </div>
                 </div>
             </div>`;
+        }
+
+        function setSongStatsUnseen(val) {
+            songStatsUnseen = val;
+            renderSongStats();
         }
 
         function renderShowList() {
@@ -829,6 +853,10 @@
         ]).then(([setlistsData]) => {
             for (const s of setlistsData) {
                 showByDate[s.date] = s;
+                for (const raw of s.songs || []) {
+                    const canon = typeof normalizeSong === 'function' ? normalizeSong(raw) : null;
+                    if (canon) livePlayCounts[canon] = (livePlayCounts[canon] || 0) + 1;
+                }
                 if (s.recordings && s.recordings.length > 0) {
                     const y = s.date.slice(0, 4);
                     showsWithRecordingsByYear[y] = (showsWithRecordingsByYear[y] || 0) + 1;
