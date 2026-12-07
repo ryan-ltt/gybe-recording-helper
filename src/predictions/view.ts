@@ -308,7 +308,7 @@ function openBet(m: Market, outcome: string, again?: { stake: number; error: str
     setHtml('predDialog', max < 1
         ? html`<div class="dialog"><div class="dialog-title">${outcome}</div>
             <div class="sub">${capped ? `at the ${formatCoins(LONGSHOT_CAP)}g longshot cap` : 'not enough gliffcoins to bet.'}</div>
-            <div class="row"><button class="btn btn-secondary" ${on('click', 'predClose')}>close</button></div></div>`
+            <div class="row"><button class="btn-secondary" ${on('click', 'predClose')}>close</button></div></div>`
         : stakeForm({ outcome, mine, ret, cap, max, balance, stake: Math.min(again?.stake ?? 5, max), error: again?.error }));
     show('predDialog', true);
     updateQuote();
@@ -321,7 +321,7 @@ function stakeForm(o: { outcome: string; mine: number; ret: number; cap: number 
         ${o.cap !== null && html`<div class="small warn">this bet is a long shot, so for your own safety you cannot put more than ${formatCoins(o.cap)}g down.${o.mine > 0 && ` you have ${formatCoins(o.mine)}g`}</div>`}
         <div class="row"><input type="number" id="predStake" min="1" step="1" max="${o.max}" value="${o.stake}" ${on('input', 'predQuote')}><span class="dim">of ${formatCoins(o.balance)}g</span></div>
         <div class="error" id="predBetError">${o.error}</div>
-        <div class="row"><button class="btn btn-secondary" ${on('click', 'predClose')}>cancel</button><button class="btn" ${on('click', 'predPlace')}>place bet</button></div>
+        <div class="row"><button class="btn-secondary" ${on('click', 'predClose')}>cancel</button><button class="btn" ${on('click', 'predPlace')}>place bet</button></div>
         <div class="small dim">your odds lock in when you bet. if you put a lot down, your odds are slightly worse as a confidence penalty.</div></div>`;
 }
 

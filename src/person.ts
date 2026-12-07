@@ -93,12 +93,12 @@ function songStats(p: Person, flag: TrackFlag, key: string): Html {
         key: `${key}:songstats`, cls: 'card',
         head: html`<div class="card-title">song stats</div>`, side: html`<div class="fold-meta">${plural(seenRows.length, 'song')} ${label} across ${plural(ss.length, 'show')}</div>`,
         body: html`
-            <div class="minitabs">${([[false, `${label} (${seenRows.length})`], [true, `never ${label} (${unseenRows.length})`]] as const).map(([v, text]) =>
+            <div class="minitabs stats-tabs">${([[false, `${label} (${seenRows.length})`], [true, `never ${label} (${unseenRows.length})`]] as const).map(([v, text]) =>
                 html`<button class="${unseen === v ? 'active' : ''}" ${on('click', 'songStatsUnseen', String(v))}>${text}</button>`)}</div>
-            ${unseen && unseenRows.length > 0 && html`<div class="dim small">count = times played live overall</div>`}
-            ${rows.length === 0 ? html`<div class="dim">every song played live has been ${label}.</div>` : rows.map(([song, n]) => html`<div class="stat-row">
-                <span class="stat-name">${song}</span><span class="stat-bar"><span style="width:${(n / max) * 100}%"></span></span><span class="stat-count">${n}x</span></div>`)}
-            ${rows.length > 0 && html`<button class="btn btn-secondary" ${on('click', 'copyStats', rows.map(([s, n]) => `${s} ${n}x`).join('\n'))}>copy</button>`}`,
+            ${unseen && unseenRows.length > 0 && html`<div class="dim stat-hint">count = times played live overall</div>`}
+            ${rows.length === 0 ? html`<div class="stat-row dim">every song played live has been ${label}.</div>` : rows.map(([song, n]) => html`<div class="stat-row">
+                <span class="stat-name">${song}</span><span class="stat-bar"><span style="width:${(n / max) * 100}%"></span></span><span class="stat-count" title="${unseen ? `played live ${plural(n, 'time')}` : ''}">${n}x</span></div>`)}
+            ${rows.length > 0 && html`<div><button class="btn-secondary copy-btn" ${on('click', 'copyStats', rows.map(([s, n]) => `${s} ${n}x`).join('\n'))}>copy</button></div>`}`,
     });
 }
 

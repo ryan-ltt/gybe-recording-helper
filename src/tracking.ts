@@ -79,7 +79,7 @@ export function bulkImport(key: string): Html {
         <div class="row">mark as: <select class="import-field"><option>attended</option><option>listened</option></select></div>
         <div class="row">
             <button class="btn" ${on('click', 'importDates')}>import</button>
-            <label class="btn btn-secondary">upload file<input type="file" hidden accept=".txt,.json" ${on('change', 'importFile')}></label>
+            <label class="btn-secondary">upload file<input type="file" hidden accept=".txt,.json" ${on('change', 'importFile')}></label>
         </div>
         <div class="note">${importResult}</div>` });
 }
