@@ -416,44 +416,136 @@ html.dark .year-bg { background: #3a6070; }
 
 /* ─── Predictions ───────────────────────────────────────────────────────── */
 #predBalance { font-size: 13px; flex-shrink: 0; }
-.market { margin-bottom: 14px; }
-.market-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-bottom: 4px; }
-.kind { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--faint); }
-.market-title { font-weight: bold; }
-.resolved { font-size: 11px; color: var(--pos); }
-.outcome { position: relative; display: grid; grid-template-columns: 1fr 50px 60px 60px 120px 40px; gap: 8px; align-items: center; padding: 3px 6px; border-bottom: 1px solid var(--rule); }
-.outcome .bar { position: absolute; left: 0; top: 0; bottom: 0; background: var(--link); opacity: 0.12; pointer-events: none; }
-.outcome.won { font-weight: bold; background: color-mix(in srgb, var(--pos) 15%, transparent); }
-.outcome-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pct, .mult, .pool { text-align: right; font-variant-numeric: tabular-nums; }
-.pool, .mine { color: var(--dim); font-size: 11px; }
-.bet-btn { font-size: 11px; padding: 0 8px; background: var(--panel); }
-.card.group > .fold-body { padding: 10px 14px; }
-.card.former > .fold-head { opacity: 0.85; }
-.results:has(.result-row) { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
-.result-row { display: flex; justify-content: space-between; gap: 8px; }
-.pos { color: var(--pos); }
-.neg { color: var(--neg); }
-.pred-user { margin-left: 4px; }
-.pred-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-.pred-table th { text-align: left; font-weight: normal; color: var(--dim); border-bottom: 2px solid var(--line); padding: 4px 8px; white-space: nowrap; }
-.pred-table td { padding: 4px 8px; border-bottom: 1px solid var(--rule); }
-.pred-table tr.me { font-weight: bold; }
-.pred-table .day td { background: var(--inset); }
-.day-date { font-weight: bold; margin-right: 8px; }
-.pred-table tr.lost td { color: var(--dim); }
-.pred-table .total td { font-weight: bold; border-top: 2px solid var(--line); }
-.pred-table .pl { text-align: right; white-space: nowrap; }
-.pred-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
-.pred-stat { border: 2px solid var(--line); padding: 8px 12px; }
-.pred-stat .label { margin: 0; }
-.pred-stat .value { font-size: 16px; font-weight: bold; }
-.pred-stat .value.small { font-size: 11px; }
-.aside { margin-left: 6px; }
-.dialog { max-width: 420px; }
-.dialog-title { font-weight: bold; margin-bottom: 8px; }
-.dialog input { width: 100px; padding: 4px 8px; font: 13px var(--mono); border: 2px solid var(--line); background: var(--panel); color: inherit; }
-.dialog .btn, .dialog .btn-secondary { margin: 10px 6px 0 0; }
+/* the board: one card per show, its markets inside */
+.pred-venue { font-size: 11px; font-weight: normal; color: #56606a; margin-top: 2px; }
+.pred-market { border-top: 1px solid #eee; padding: 10px 12px 12px; }
+.pred-market:first-child { border-top: none; }
+.pred-market-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; font-size: 12px; }
+.pred-kind { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; border: 1px solid #bbb; padding: 1px 5px; color: #56606a; }
+.pred-title { font-weight: bold; }
+.pred-total { margin-left: auto; color: #5c6870; font-size: 11px; }
+.pred-resolved { color: var(--pos); font-size: 11px; }
+.pred-row { position: relative; border: 1px solid #dfe6ea; margin-bottom: 3px; overflow: hidden; }
+.pred-bar { position: absolute; left: 0; top: 0; bottom: 0; background: #cfe0ea; pointer-events: none; }
+.pred-row-inner { position: relative; display: flex; align-items: center; gap: 10px; padding: 5px 8px; font-size: 12px; line-height: 1.6; }
+.pred-outcome { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pred-pct { flex: 0 0 46px; text-align: right; font-weight: bold; }
+.pred-mult { flex: 0 0 52px; text-align: right; color: #4a5560; }
+.pred-pool { flex: 0 0 56px; text-align: right; color: #5c6870; font-size: 11px; }
+.pred-mine { flex: 0 0 112px; white-space: nowrap; text-align: right; color: var(--pos); font-size: 11px; }
+.pred-won { border-color: var(--pos); }
+/* a plain browser button, as on the old site */
+.pred-bet-btn { flex: 0 0 auto; font-size: 11px; padding: 2px 8px; color: revert; cursor: pointer; }
+.pred-group { border-top: 1px solid #eee; }
+.pred-group:first-child { border-top: none; }
+.pred-group > .fold-head { align-items: center; gap: 8px; padding: 8px 12px; font-size: 12px; }
+.pred-group > .fold-head:hover { background: #f5f5f5; }
+.pred-group-toggle { width: 10px; color: #888; }
+.pred-group-label { font-weight: bold; }
+.pred-group-meta { margin-left: auto; color: #5c6870; font-size: 11px; }
+.pred-group > .fold-body .pred-market { border-top: 1px solid #f4f4f4; }
+.pred-former-show { border-width: 1px; }
+.card .pred-former-show { margin-bottom: 12px; }
+.card .pred-former-show > .fold-head { padding: 14px 18px; }
+.card .pred-former-show .card-title { font-size: 16px; }
+.card .pred-former-show:last-child { margin-bottom: 0; }
+/* a settled show opens on its winners and losers */
+.pred-results { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid #eee; font-size: 12px; }
+.pred-results-label { font-weight: bold; margin-bottom: 4px; }
+.pred-result-row { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+.pred-result-up { color: var(--pos); }
+.pred-result-down { color: #c00; }
+/* leaderboard and someone's bets */
+.pred-user-select { font-size: 12px; padding: 3px 6px; border: 1px solid #bbb; background: white; color: inherit; cursor: pointer; max-width: 180px; }
+.pred-scroll { overflow-x: auto; }
+.pred-table { border-collapse: collapse; font-size: 12px; width: 100%; }
+.pred-table th, .pred-table td { border-bottom: 1px solid #eee; padding: 7px 10px; text-align: left; }
+.pred-table tr:last-child td { border-bottom: none; }
+.pred-table th { color: #56606a; font-weight: normal; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom-width: 2px; border-bottom-color: #ddd; }
+.pred-table tr:hover td { background: #fafafa; }
+.pred-me td { font-weight: bold; background: #f4f8fa; }
+.pred-me:hover td { background: #eef4f7; }
+.pred-table td:nth-child(n+3), .pred-table th:nth-child(n+3) { text-align: right; }
+.pred-table td:first-child, .pred-table th:first-child { color: #999; }
+.pred-bets-table td { white-space: nowrap; }
+.pred-bets-table td:first-child, .pred-bets-table th:first-child { text-align: left; }
+/* the bets table leads with the market, not a dimmed date */
+html .pred-table.pred-bets-table td:first-child { color: inherit; }
+html .pred-table.pred-bets-table .pred-won-row td:first-child { color: var(--pos); }
+html .pred-table.pred-bets-table .pred-lost-row td:first-child { color: #aaa; }
+.pred-bets-table td:nth-child(2), .pred-bets-table th:nth-child(2), .pred-bets-table td:nth-child(3), .pred-bets-table th:nth-child(3) { text-align: right; }
+.pred-bets-table th, .pred-bets-table td { padding-left: 8px; padding-right: 8px; }
+.pred-bets-table td:first-child, .pred-bets-table td:nth-child(2) { white-space: normal; }
+.pred-bets-table td:nth-child(2) { max-width: 220px; }
+.pred-bets-total td { border-top: 2px solid #ddd; border-bottom: none; color: #777; font-weight: bold; }
+.pred-bets-total:hover td { background: transparent; }
+.pred-won-row td { color: var(--pos); }
+.pred-lost-row td { color: #aaa; }
+.pred-lost-row td:first-child { text-decoration: line-through; }
+.pred-bets-table .pred-pl { font-weight: bold; }
+.pred-pos, .pred-lost-row td.pred-pos { color: var(--pos); }
+.pred-neg, .pred-lost-row td.pred-neg { color: #c0392b; }
+.pred-bets-table .pred-muted { color: #8a949c; font-weight: normal; }
+.pred-day-head td { background: #f3f6f8; border-top: 2px solid #ddd; font-size: 11px; }
+.pred-day-head:hover td { background: #f3f6f8; }
+.pred-day-head td:first-child { line-height: 1.5; }
+.pred-day-date { font-weight: bold; }
+.pred-day-venue { color: #5c6870; margin-left: 10px; }
+.pred-bets-table .pred-day-count { color: #5c6870; text-align: right; }
+.pred-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 4px 0 16px; }
+.pred-stat { border: 1px solid #ddd; padding: 10px 12px; min-width: 0; }
+.pred-stat-label { display: flex; justify-content: space-between; gap: 8px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: #5c6870; }
+.pred-stat-aside { text-transform: none; letter-spacing: 0; font-weight: bold; }
+.pred-stat-value { font-size: 20px; font-weight: bold; margin: 4px 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pred-stat-value-small { font-size: 13px; line-height: 1.35; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* the bet dialog */
+#predDialog { background: rgba(0, 0, 0, 0.45); }
+.pred-dialog-inner { background: white; border: 2px solid black; padding: 16px; max-width: 340px; width: calc(100% - 32px); }
+.pred-dialog-title { font-size: 14px; font-weight: bold; margin-bottom: 4px; }
+.pred-dialog-sub { font-size: 12px; color: #666; margin-bottom: 10px; }
+.pred-dialog-cap { font-size: 11px; color: #a60; margin-bottom: 8px; }
+.pred-dialog-held { font-size: 11px; color: var(--pos); margin-bottom: 8px; }
+.pred-dialog-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.pred-dialog-row input { font-size: 13px; padding: 4px 6px; width: 110px; }
+.pred-dialog-row .muted, .pred-result-row.muted { color: #999; }
+.pred-dialog-error { font-size: 11px; color: #c00; min-height: 14px; margin-bottom: 6px; }
+.pred-dialog-btns { display: flex; gap: 8px; justify-content: flex-end; }
+.pred-dialog-btns button { font-size: 12px; padding: 4px 10px; color: revert; cursor: pointer; }
+.pred-dialog-btns .pred-cancel { background: white; color: black; }
+.pred-dialog-note { font-size: 10px; color: #999; margin-top: 10px; line-height: 1.5; }
+
+html.dark .pred-venue, html.dark .pred-kind { color: #a8bcc8; }
+html.dark .pred-market, html.dark .pred-group, html.dark .pred-kind, html.dark .pred-row { border-color: #2c3e50; }
+html.dark .pred-total, html.dark .pred-pool, html.dark .pred-group-meta { color: #8fa6b4; }
+html.dark .pred-bar { background: #24384a; }
+html.dark .pred-mult { color: #b8ccd6; }
+html.dark .pred-group > .fold-head:hover { background: #253545; }
+html.dark .pred-group-toggle { color: #a8bcc8; }
+html.dark .pred-group > .fold-body .pred-market { border-top-color: #24303f; }
+html.dark .pred-results { border-bottom-color: #2c3e50; }
+html.dark .pred-result-down { color: #ff7b7b; }
+html.dark .pred-user-select { background: #16202c; border-color: #2c3e50; color: #eaf2f5; }
+html.dark .pred-table th { color: #a8bcc8; border-bottom-color: #35506a; }
+html.dark .pred-table th, html.dark .pred-table td { border-bottom-color: #2c3e50; }
+html.dark .pred-table tr:hover td { background: #24303f; }
+html.dark .pred-me td { background: #24384a; }
+html.dark .pred-me:hover td { background: #2a4054; }
+html.dark .pred-table:not(.pred-bets-table) td:first-child { color: #8fa6b4; }
+html.dark .pred-table.pred-bets-table .pred-lost-row td:first-child { color: #7d8f9c; }
+html.dark .pred-won { border-color: var(--pos); }
+html.dark .pred-dialog-row .muted, html.dark .pred-result-row.muted { color: #cfe0e8; }
+html.dark .pred-neg, html.dark .pred-lost-row td.pred-neg { color: #ff6b6b; }
+html.dark .pred-bets-table .pred-muted { color: #7d8f9c; }
+html.dark .pred-day-head td, html.dark .pred-day-head:hover td { background: #16202c; border-top-color: #2c3e50; }
+html.dark .pred-day-venue, html.dark .pred-bets-table .pred-day-count { color: #8fa6b4; }
+html.dark .pred-stat { border-color: #2c3e50; background: #16202c; }
+html.dark .pred-stat-label { color: #8fa6b4; }
+html.dark .pred-bets-total td { border-top-color: #35506a; color: #a8bcc8; }
+html.dark .pred-lost-row td { color: #7d8f9c; }
+html.dark .pred-dialog-inner { background: #1e2a38; border-color: #2c3e50; color: #eaf2f5; }
+html.dark .pred-dialog-sub { color: #b8ccd6; }
+html.dark .pred-dialog-cap { color: #e0a860; }
+html.dark .pred-dialog-note { color: #8fa6b4; }
 
 /* ─── Changelog ─────────────────────────────────────────────────────────── */
 .changelog-card { border: 2px solid var(--line); background: var(--panel); padding: 14px 18px; margin-bottom: 12px; }
@@ -474,6 +566,6 @@ html.dark .year-bg { background: #3a6070; }
     main { padding: 0 16px 40px; }
     .subtabs { gap: 0 16px; padding: 0 12px; }
     .subtab-btn { font-size: 12px; white-space: nowrap; }
-    .outcome { grid-template-columns: 1fr 44px 52px 40px; }
-    .outcome .pool, .outcome .mine { display: none; }
+    .pred-pool, .pred-mine { display: none; }
+    .pred-results { grid-template-columns: 1fr; }
 }
