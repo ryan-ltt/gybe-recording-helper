@@ -201,7 +201,7 @@ html.dark .toast { background: #3a1a1a; color: #ff9b9b; border-color: #ff6b6b; }
 @keyframes flash { from { background: var(--flash); } to { background: transparent; } }
 .show-note { text-indent: 16px; white-space: pre-line; font-style: italic; color: var(--dim); }
 .rec-credits { margin-top: 6px; color: var(--dim); }
-.rec-credits .rec { margin-left: 0; }
+.rec-credits .rec, .version-rec .rec { margin-left: 0; }
 .lineage { font-size: 11px; padding: 2px 0 4px; border-bottom: 1px solid var(--rule); }
 .lineage-row { display: flex; gap: 12px; padding: 3px 0; }
 .lineage-row .rec { margin: 0; white-space: nowrap; }

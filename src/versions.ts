@@ -4,7 +4,7 @@ import { $input, compare, defineActions, html, on, setHtml, show, toast, val, ty
 import { matchesFilter, songGroups } from './finder.ts';
 import { openAuth } from './header.ts';
 import { defineView, go, query } from './router.ts';
-import { lengthTag, note, showLink } from './render.ts';
+import { lengthTag, note, recLink, showLink } from './render.ts';
 import { normalizeSong } from './songs.ts';
 import { auth, canon, db, showByDate, showIndex, shows } from './state.ts';
 
@@ -51,7 +51,7 @@ function version(p: SongPage, v: Version): Html {
         <div class="version-card">
             <div class="version-info">
                 <span class="version-date">${showLink(v.date)}</span><span class="dim">${s?.venue}</span>${lengthTag(s?.song_lengths?.[i])}
-                ${s && s.recordings.length > 0 && html`<div class="small">recording: ${s.recordings.map((r, k) => html`<a href="${r.url}" target="_blank">[${k + 1}] archive.org</a> `)}</div>`}
+                ${s && s.recordings.length > 0 && html`<div class="small version-rec">recording: ${s.recordings.map((r, k) => html`${recLink(s.date, r, `[${k + 1}] archive.org`)} `)}</div>`}
                 ${v.submitter !== null && html`<div class="dim small">submitted by ${name(v.submitter)}</div>`}
             </div>
             <div class="vote-area"><button class="vote-btn${voted ? ' voted' : ''}" ${on('click', 'vote', `${voted ? '-' : '+'}${v.date}`)}
