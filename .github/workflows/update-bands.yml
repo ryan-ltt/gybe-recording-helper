@@ -18,41 +18,9 @@ jobs:
         with:
           python-version: '3.x'
 
+      # one band failing doesn't stop the others; the job fails at the end
       - name: Update each non-legacy band
-        run: |
-          python - <<'EOF'
-          import json, subprocess, sys
-
-          with open('bands.json') as f:
-              bands = json.load(f)['bands']
-
-          failed = []
-          for band in bands:
-              if band.get('managed_by') == 'legacy':
-                  continue
-              slug = band['slug']
-              print(f'\n=== {band["name"]} ({slug}) ===')
-
-              r1 = subprocess.run(
-                  [sys.executable, 'scrape-setlistfm.py', '--band', slug],
-                  capture_output=False,
-              )
-              if r1.returncode != 0:
-                  print(f'scrape-setlistfm.py failed for {slug} (exit {r1.returncode}) — continuing')
-                  failed.append(f'{slug}:scrape')
-
-              r2 = subprocess.run(
-                  [sys.executable, 'update-band-recordings.py', '--band', slug],
-                  capture_output=False,
-              )
-              if r2.returncode != 0:
-                  print(f'update-band-recordings.py failed for {slug} (exit {r2.returncode}) — continuing')
-                  failed.append(f'{slug}:recordings')
-
-          if failed:
-              print(f'\nFailed steps: {failed}')
-              sys.exit(1)
-          EOF
+        run: python -m pipeline bands
 
       - name: Commit and push if changed
         run: |

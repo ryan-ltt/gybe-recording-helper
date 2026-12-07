@@ -1,5 +1,5 @@
 {
-  "_readme": "Taper credits. aliases: spelling on archive.org (any case) -> the name shown on the site. recordings: archive.org id -> credits that replace what was read from archive.org (an empty list removes a credit). accounts: taper name (as shown on the site) -> site username. in_memoriam: taper names shown with a small RIP. Run `python tapers.py` after editing aliases or recordings; accounts need no script.",
+  "_readme": "Taper credits. aliases: spelling on archive.org (any case) -> the name shown on the site. recordings: archive.org id -> credits that replace what was read from archive.org (an empty list removes a credit). accounts: taper name (as shown on the site) -> site username. in_memoriam: taper names shown with a small RIP. Run `python -m pipeline enrich` after editing aliases or recordings; accounts need no script.",
   "aliases": {
     "Joel C.": "Joel C",
     "joel c": "Joel C",

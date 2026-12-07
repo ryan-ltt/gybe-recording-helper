@@ -19,7 +19,7 @@ jobs:
           python-version: '3.x'
 
       - name: Check for dead recordings
-        run: python update-shows.py --prune-only
+        run: python -m pipeline gybe-prune
 
       - name: Commit and push if changed
         run: |
