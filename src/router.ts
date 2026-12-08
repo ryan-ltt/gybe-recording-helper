@@ -51,12 +51,21 @@ export async function go(view: View, params?: URLSearchParams): Promise<void> {
         b.classList.toggle('active', tab === view);
     });
     document.querySelectorAll<HTMLElement>('.view').forEach(p => { p.hidden = p.id !== `view-${view}`; });
+    revealSubtab();
     history.replaceState(null, '', href(view));
     await loaded;
     await handlers.get(view)?.(query(view), entered);
 }
 
-export const goGroup = (g: Group): Promise<void> => go(lastInGroup.get(g) ?? GROUPS[g][0]);
+/** On phones the sub-tabs scroll sideways (style.css): bring the open one into view. */
+function revealSubtab(): void {
+    const strip = document.querySelector<HTMLElement>('.subtabs'), tab = strip?.querySelector<HTMLElement>('.subtab-btn.active');
+    if (!strip || !tab || strip.scrollWidth <= strip.clientWidth) return;
+    const s = strip.getBoundingClientRect(), t = tab.getBoundingClientRect();
+    if (t.left < s.left || t.right > s.right) strip.scrollLeft += t.left - s.left - (s.width - t.width) / 2;
+}
+
+export const goGroup =(g: Group): Promise<void> => go(lastInGroup.get(g) ?? GROUPS[g][0]);
 export const refresh = (): Promise<void> => go(current ?? 'song-finder');
 
 /** Open whatever the URL describes: on load and whenever the hash changes. */

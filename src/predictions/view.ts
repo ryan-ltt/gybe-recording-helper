@@ -15,6 +15,9 @@ type Load = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: '
 type BetState = { kind: 'open' } | { kind: 'awaiting' } | { kind: 'won'; ret: number } | { kind: 'lost' } | { kind: 'void' } | { kind: 'unknown' };
 
 let load: Load = { kind: 'loading' };
+// Whose board `load` is (undefined: none yet). The board includes your balance, so it reloads when you log in or
+// out; that includes the saved login being restored just after the page loads, while the first load is running.
+let loadedFor: string | null | undefined;
 let betsUser: string | null = null;    // whose bets the card shows
 let pending: { market: Market; outcome: string } | null = null;
 const me = (): string | null => auth.kind === 'user' ? auth.user.id : null;
@@ -72,7 +75,7 @@ function marketBlock(b: Board, m: Market): Html {
                 <div class="pred-row-inner">
                     <span class="pred-outcome">${outcome}</span><span class="pred-pct">${formatPct(price)}</span><span class="pred-mult">${formatMultiple(payoutMultiple(m.prior, bets, outcome))}</span>
                     <span class="pred-pool">${(pool.get(outcome) ?? 0) > 0 && `${formatCoins(pool.get(outcome) ?? 0)}g`}</span>
-                    <span class="pred-mine" title="${stake > 0 ? `${formatCoins(stake)}g at ${formatMultiple(ret / stake)}, pays ${formatCoins(ret)}g` : ''}">${stake > 0 && `you: ${formatCoins(stake)}g @${formatMultiple(ret / stake)}`}</span>
+                    <span class="pred-mine" title="${stake > 0 ? `${formatCoins(stake)}g at ${formatMultiple(ret / stake)}, pays ${formatCoins(ret)}g` : ''}">${stake > 0 && html`you: ${formatCoins(stake)}g @${formatMultiple(ret / stake)}<span class="pred-pays"> · pays ${formatCoins(ret)}g</span>`}</span>
                     ${!locked && html`<button class="pred-bet-btn" ${on('click', 'predBet', `${m.id}|${outcome}`)}>bet</button>`}
                 </div>
             </div>`;
@@ -89,7 +92,7 @@ function results(b: Board, list: readonly Market[]): Html {
     const net = [...staked].filter(([u]) => b.names.has(u)).map(([u, s]) => ({ u, s, got: paid.get(u) ?? 0, net: round2((paid.get(u) ?? 0) - s) }));
     if (net.length === 0) return html``;
     const col = (label: string, rows: typeof net, empty: string): Html => html`<div><div class="pred-results-label">${label}</div>${rows.length === 0 ? html`<div class="pred-result-row muted">${empty}</div>`
-        : rows.map(r => html`<div class="pred-result-row" title="staked ${formatCoins(r.s)}g, got back ${formatCoins(r.got)}g">${nameLink(b, r.u)}<span class="${r.net > 0 ? 'pred-result-up' : 'pred-result-down'}">${signed(r.net)}</span></div>`)}</div>`;
+        : rows.map(r => html`<div class="pred-result-row" title="staked ${formatCoins(r.s)}g, got back ${formatCoins(r.got)}g"><span>${nameLink(b, r.u)}<span class="pred-result-detail">staked ${formatCoins(r.s)}g, got ${formatCoins(r.got)}g</span></span><span class="${r.net > 0 ? 'pred-result-up' : 'pred-result-down'}">${signed(r.net)}</span></div>`)}</div>`;
     return html`<div class="pred-results">${col('biggest winners', net.filter(r => r.net > 0).sort((x, y) => y.net - x.net).slice(0, 3), 'nobody came out ahead')}
         ${col('biggest losers', net.filter(r => r.net < 0).sort((x, y) => x.net - y.net).slice(0, 3), 'nobody lost')}</div>`;
 }
@@ -301,7 +304,11 @@ function render(): void {
 }
 
 defineView('predictions', async (_, entered) => {
-    if (entered || load.kind !== 'ready') { render(); load = await fetchBoard(); }
+    if (entered || load.kind !== 'ready' || loadedFor !== me()) {
+        render();
+        const id = me(), fresh = await fetchBoard();
+        if (id === me()) { load = fresh; loadedFor = id; }   // else the login changed meanwhile, and the newer load wins
+    }
     render();
 });
 

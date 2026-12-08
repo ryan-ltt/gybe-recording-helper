@@ -5,7 +5,7 @@ import { songSort } from './finder.ts';
 import { renderHeader } from './header.ts';
 import { adoptSearchView, applyHash, go, refresh } from './router.ts';
 import { onAuth, recovering } from './state.ts';
-import './changelog.ts';
+import { lastUpdated } from './changelog.ts';
 
 listen(actions);
 
@@ -15,9 +15,13 @@ onAuth(() => { renderHeader(); (recovering ? go('settings') : refresh()).catch((
 adoptSearchView();
 applyHash();
 window.addEventListener('hashchange', applyHash);
+// any tap outside an open "?" closes it (pointerdown, because iOS sends no click for taps on plain text)
+document.addEventListener('pointerdown', e => {
+    document.querySelectorAll('.help.open').forEach(h => { if (!(e.target instanceof Node && h.contains(e.target))) h.classList.remove('open'); });
+});
 
-fetch('.last-update').then(r => r.ok ? r.text() : '').then(date => {
-    if (date.trim() === '') return;
-    $('lastUpdated').textContent = date.trim();
+lastUpdated().then(date => {
+    if (date === undefined) return;
+    $('lastUpdated').textContent = date;
     $('lastUpdatedLabel').hidden = false;
 }).catch(() => undefined);

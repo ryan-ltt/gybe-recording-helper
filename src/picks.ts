@@ -1,6 +1,6 @@
 // Picks: each user's ranked list of up to ten shows worth hearing, plus the
 // community's most picked. Your own list is edited as a draft and saved at once.
-import { $, compare, defineActions, defineLazy, html, on, plural, setHtml, show, sortable, toast, val, type Html } from './dom.ts';
+import { $, compare, defineActions, defineLazy, html, on, plural, setHtml, show, sortable, toast, touch, val, type Html } from './dom.ts';
 import { defineView, refresh } from './router.ts';
 import { card, note, recLinks, showLink } from './render.ts';
 import { auth, db, showByDate, shows } from './state.ts';
@@ -11,6 +11,9 @@ const MAX = 10;
 let listers: Lister[] = [];
 let draft: Pick[] = [];
 let saved: Pick[] = [];
+// Whose picks were loaded (undefined: none yet). Your own list is the draft you save, so a load made before your
+// saved login was restored must be redone: saving its empty draft would delete your picks.
+let loadedFor: string | null | undefined;
 const me = (): string | null => auth.kind === 'user' ? auth.user.id : null;
 
 async function load(): Promise<void> {
@@ -20,6 +23,7 @@ async function load(): Promise<void> {
     // your own picks show whatever your privacy setting
     if (id !== null && auth.kind === 'user') names.set(id, auth.username);
     const { data } = await db.from('user_picks').select('user_id, show_date, rank, note').in('user_id', [...names.keys()]).order('rank');
+    if (id !== me()) return;   // logged in or out meanwhile: the load for the new login wins
     const by = new Map<string, Pick[]>();
     for (const r of data ?? []) by.set(r.user_id, [...(by.get(r.user_id) ?? []), r]);
     if (id !== null) by.set(id, by.get(id) ?? []);   // your card even when empty
@@ -27,6 +31,7 @@ async function load(): Promise<void> {
         .sort((a, b) => compare(Number(b.id === id) - Number(a.id === id), a.username.localeCompare(b.username)));
     saved = listers.find(l => l.id === id)?.picks ?? [];
     draft = saved.map(p => ({ ...p }));
+    loadedFor = id;
 }
 
 /** Shows ranked by how often and how high they're picked. */
@@ -66,7 +71,7 @@ defineLazy('picks', { render: key => {
     const l = listers.find(x => `picks:${x.id}` === key);
     if (!l) return html``;
     const mine = l.id === me(), list = mine ? draft : l.picks;
-    return html`${list.length === 0 ? note('no picks yet.') : html`<ol class="pick-list">${list.map((p, i) => pickRow(p, i, mine))}</ol>${mine && note('drag to reorder')}`}
+    return html`${list.length === 0 ? note('no picks yet.') : html`<ol class="pick-list">${list.map((p, i) => pickRow(p, i, mine))}</ol>${mine && note(touch() ? 'press and hold, then drag to reorder' : 'drag to reorder')}`}
         ${mine && html`<div class="pick-add">
             ${list.length < MAX ? html`<div class="search-wrap"><input type="text" class="search-box" placeholder="search for a show to add..." autocomplete="off" ${on('input', 'pickSearch')}><div class="dropdown" hidden></div></div>`
                 : note(`${MAX}/${MAX} picks, remove one to add another.`)}
@@ -77,7 +82,7 @@ let wired = false;
 defineView('picks', async (_, entered) => {
     if (!wired) { wired = true; sortable($('picksList'), (from, to) => { const [m] = draft.splice(from, 1); if (m) draft.splice(to, 0, m); rerender(); }); }
     show('picksLoginNote', auth.kind === 'anon');
-    if (entered) { setHtml('picksList', note('loading...')); await load(); }
+    if (entered || loadedFor !== me()) { setHtml('picksList', note('loading...')); await load(); }
     setHtml('picksTop', topShows());
     setHtml('picksList', listers.length === 0 ? note('no picks yet.') : html`${listers.map(l => card({
         key: `picks:${l.id}`, lazy: 'picks', meta: plural(l.id === me() ? draft.length : l.picks.length, 'pick'),

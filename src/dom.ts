@@ -56,6 +56,8 @@ export function on(event: EventName, name: ActionName, value?: string | number):
     return html`data-${event}="${name}"${value === undefined ? '' : html` data-v="${value}"`}`;
 }
 export const val = (el: HTMLElement): string => el.dataset['v'] ?? '';
+/** A finger, not a mouse: drag starts with press and hold (sortable), and hints say so. */
+export const touch = (): boolean => matchMedia('(pointer: coarse)').matches;
 
 export function listen(actions: Readonly<Record<string, Handler>>): void {
     const interactive = 'a, button, input, textarea, select, label';
@@ -157,12 +159,37 @@ export function sortable(list: HTMLElement, move: (from: number, to: number) => 
     list.addEventListener('dragstart', e => { from = idx(e.target as Element); });
     list.addEventListener('dragover', e => { e.preventDefault(); });
     list.addEventListener('drop', e => { e.preventDefault(); drop(idx(e.target as Element)); });
-    list.addEventListener('touchstart', e => { if (!(e.target as Element).closest('button, textarea')) from = idx(e.target as Element); }, { passive: true });
-    list.addEventListener('touchmove', e => { if (from !== null) e.preventDefault(); }, { passive: false });
+    // Touch: press and hold an item to pick it up. A swipe that starts on the list scrolls the page as usual.
+    let hold = 0, start = { x: 0, y: 0 };
+    const item = (el: Element | null | undefined): HTMLElement | null => el?.closest<HTMLElement>('[data-idx]') ?? null;
+    const mark = (cls: string, el: Element | null): void => {
+        list.querySelectorAll(`.${cls}`).forEach(x => { if (x !== el) x.classList.remove(cls); });
+        el?.classList.add(cls);
+    };
+    const reset = (): void => { clearTimeout(hold); hold = 0; mark('dragging', null); mark('drop-over', null); };
+    list.addEventListener('touchstart', e => {
+        const t = e.touches[0], target = e.target as Element, i = idx(target);
+        if (!t || e.touches.length > 1 || i === null || target.closest('button, textarea')) return;
+        start = { x: t.clientX, y: t.clientY };
+        hold = window.setTimeout(() => { hold = 0; from = i; mark('dragging', item(target)); }, 350);
+    }, { passive: true });
+    list.addEventListener('touchmove', e => {
+        const t = e.touches[0];
+        if (!t) return;
+        if (hold !== 0 && Math.hypot(t.clientX - start.x, t.clientY - start.y) > 8) reset();   // a scroll, not a hold
+        if (from === null) return;
+        e.preventDefault();
+        mark('drop-over', item(document.elementFromPoint(t.clientX, t.clientY)));
+    }, { passive: false });
     list.addEventListener('touchend', e => {
         const t = e.changedTouches[0];
+        if (from !== null) e.preventDefault();   // a drop, not a tap: don't follow the link it started on
+        reset();
         drop(t ? idx(document.elementFromPoint(t.clientX, t.clientY)) : null);
     });
+    list.addEventListener('touchcancel', () => { reset(); from = null; });
+    // a long press would otherwise open the browser's menu, or start selecting text
+    list.addEventListener('contextmenu', e => { if (from !== null || hold !== 0) e.preventDefault(); });
 }
 
 // ─── Toast ─────────────────────────────────────────────────────────────────

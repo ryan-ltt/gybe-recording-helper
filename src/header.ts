@@ -85,5 +85,10 @@ export const headerActions = defineActions({
     login, signup, sendReset,
     emailWarning,
     logout: () => db.auth.signOut(),
-    theme: () => { localStorage.setItem('theme', document.documentElement.classList.toggle('dark') ? 'dark' : 'light'); },
+    theme: () => {
+        const dark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem('theme', dark ? 'dark' : 'light');
+        // phones tint their browser bar with this; the same colours as --bg in style.css
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0e1824' : '#add8e6');
+    },
 });

@@ -30,11 +30,20 @@ function entry(e: Entry): Html {
             html`<li><span class="item-date">${showLink(i.date)}</span><span class="item-venue">${i.venue}</span>${i.note !== undefined && html` <span class="item-id">(${i.note})</span>`}${i.detail !== undefined && html`<br><span class="item-id">${i.detail}</span>`}</li>`)}</ul></div>`)}</div>`;
 }
 
+// fetched once: the intro's "last updated" date and the changelog view both read it
+let fetched: Promise<Entry[] | null> | null = null;
+function entries(): Promise<Entry[] | null> {
+    fetched ??= fetch('changelog.json').then(r => r.ok ? r.json() as Promise<Entry[]> : null).catch(() => null);
+    return fetched.then(list => { if (list === null) fetched = null; return list; });
+}
+
+/** The day of the newest changelog entry, e.g. 2026-12-05. */
+export const lastUpdated = async (): Promise<string | undefined> => (await entries())?.at(-1)?.timestamp.slice(0, 10);
+
 let loaded = false;
 defineView('changelog', async () => {
     if (loaded) return;
-    const res = await fetch('changelog.json');
-    const entries = res.ok ? await res.json() as Entry[] : [];
-    loaded = res.ok;
-    setHtml('changelogList', entries.length === 0 ? note('no changelog available yet.') : html`${entries.toReversed().map(entry)}`);
+    const list = await entries();
+    loaded = list !== null;
+    setHtml('changelogList', list === null || list.length === 0 ? note('no changelog available yet.') : html`${list.toReversed().map(entry)}`);
 });

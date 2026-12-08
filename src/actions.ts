@@ -23,6 +23,8 @@ const common = defineActions({
     fold: toggleFold,
     goGroup: el => { const g = val(el); return g === 'explore' || g === 'community' ? goGroup(g) : undefined; },
     goView: el => { const v = val(el); return isView(v) ? go(v) : undefined; },
+    /** A "?" was tapped: touch screens can't hover, so it opens on a tap (closed by the next tap, see main.ts). */
+    help: el => { el.classList.toggle('open'); },
     /** A search box lost focus: hide its dropdown unless focus moved into it. */
     dropdownBlur: (el, ev) => {
         const dd = el.nextElementSibling;

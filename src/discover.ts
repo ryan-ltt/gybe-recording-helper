@@ -1,8 +1,9 @@
 // Discover: recommend shows most similar to, or most different from, a seed
 // show or the average setlist of the shows you've listened to.
 import { $, $input, compare, defineActions, html, on, plural, readDates, setHtml, show, val, type Html } from './dom.ts';
+import type { Selection } from 'd3';
 import { defineView } from './router.ts';
-import { showCard } from './render.ts';
+import { moreButton, PAGE, showCard } from './render.ts';
 import { auth, shows, songSets, tracking, type Show } from './state.ts';
 
 type Seed =
@@ -95,9 +96,20 @@ async function recommend(): Promise<void> {
     }).sort((a, b) => compare(dir * (a.similarity - b.similarity), (shows[b.i]?.date ?? '').localeCompare(shows[a.i]?.date ?? '')));
     if (scored.length === 0) { setHtml('discoverResults', html`<p class="no-results">no shows found.</p>`); return; }
     if (radio('discoverView') === 'graph') { setHtml('discoverResults', averageSetlist(seed)); await graph(seed, scored); return; }
-    const what = seed.kind === 'show' ? 'your seed' : 'your average setlist';
+    list = { seed, scored, m };
+    shown = PAGE;
+    renderList();
+}
+
+// The ranked list, a page at a time: it used to be every show at once, about 220,000px tall on a phone.
+let list: { seed: Seed; scored: readonly Scored[]; m: Mode } | null = null;
+let shown = PAGE;
+function renderList(): void {
+    if (!list) return;
+    const { seed, scored, m } = list, what = seed.kind === 'show' ? 'your seed' : 'your average setlist';
     setHtml('discoverResults', html`<h2>${m === 'similar' ? `most similar to ${what}` : `most different from ${what}`} (${scored.length} found)</h2>
-        ${averageSetlist(seed)}${scored.map(c => { const s = shows[c.i]; return s && showCard(s, scoreLabel(c, m)); })}`);
+        ${averageSetlist(seed)}${scored.slice(0, shown).map(c => { const s = shows[c.i]; return s && showCard(s, scoreLabel(c, m)); })}
+        ${moreButton(scored.length - shown, 'discoverMore')}`);
 }
 
 // ─── Graph ─────────────────────────────────────────────────────────────────
@@ -108,18 +120,33 @@ const bandOf = (date: string): number => BANDS.findIndex(([upTo]) => Number(date
 
 type GNode = { show: Show | null; c: Scored | null; x?: number; y?: number };   // show null: the average seed
 
+/** The shown show nearest a point, within `radius`: the dots (about 4px across on a zoomed-out phone) needn't be hit dead-centre. */
+function nearest(nodes: readonly GNode[], [px, py]: [number, number], radius: number, minSimilarity: number): GNode | null {
+    let near: GNode | null = null, best = radius;
+    for (const n of nodes) {
+        const d = Math.hypot((n.x ?? 0) - px, (n.y ?? 0) - py);
+        if (n.show && (!n.c || n.c.similarity >= minSimilarity) && d <= best) { near = n; best = d; }
+    }
+    return near;
+}
+
 async function graph(seed: Seed, scored: readonly Scored[]): Promise<void> {
     const d3 = await import('d3');
     const box = $('discoverGraph');
     box.innerHTML = '';
     show('discoverGraph', true);
     show('discoverGraphControls', true);
-    const W = box.clientWidth > 0 ? box.clientWidth : 700, H = 600;
+    const W = box.clientWidth > 0 ? box.clientWidth : 700;
+    // On a phone the box is shorter (style.css). The graph is laid out at a desktop size (L) and starts zoomed out
+    // to fit, so it looks the same as on a computer; pinch to zoom in.
+    const phone = W < 600, H = phone ? box.clientHeight : 600, L = phone ? { w: 700, h: 600 } : { w: W, h: H };
     const nodes: GNode[] = [{ show: seed.kind === 'show' ? shows[seed.i] ?? null : null, c: null }, ...scored.map(c => ({ show: shows[c.i] ?? null, c }))];
     const links = nodes.slice(1).map((n, k) => ({ source: 0, target: k + 1, weight: n.c?.similarity ?? 0 }));
     const svg = d3.select(box).append('svg').attr('width', W).attr('height', H);
     const g = svg.append('g');
-    svg.call(d3.zoom<SVGSVGElement, unknown>().scaleExtent([0.3, 4]).on('zoom', (e: { transform: string }) => { g.attr('transform', e.transform); }));
+    const zoom = d3.zoom<SVGSVGElement, unknown>().scaleExtent([0.3, 4]).on('zoom', (e: { transform: string }) => { g.attr('transform', e.transform); });
+    svg.call(zoom);
+    if (phone) { const k = Math.min(W / L.w, H / L.h); zoom.transform(svg, d3.zoomIdentity.translate((W - L.w * k) / 2, (H - L.h * k) / 2).scale(k)); }
     const line = g.append('g').selectAll('line').data(links).join('line').attr('class', 'graph-edge').attr('stroke-width', d => 1 + d.weight * 2);
     const dot = g.append('g').selectAll('circle').data(nodes).join('circle')
         .attr('r', d => d.c ? 8 : 12).attr('class', d => d.c ? 'graph-node' : 'graph-node seed')
@@ -131,14 +158,17 @@ async function graph(seed: Seed, scored: readonly Scored[]): Promise<void> {
     }).on('mousemove', (e: MouseEvent) => {
         const r = box.getBoundingClientRect(), x = e.clientX - r.left;
         tip.style('left', `${x + 212 > W ? x - 220 : x + 12}px`).style('top', `${e.clientY - r.top - 20}px`);
-    }).on('mouseout', () => { tip.style('display', 'none'); }).on('click', (e: MouseEvent, d) => {
-        if (!d.show) return;
-        e.stopPropagation();
-        setHtml('discoverGraphCard', showCard(d.show, d.c ? scoreLabel(d.c, 'similar') : '', d.c && seed.kind === 'show' ? seed.songs : new Set()));
-        show('discoverGraphCard', true);
+    }).on('mouseout', () => { tip.style('display', 'none'); });
+    // a click or tap opens the nearest show (see nearest); anywhere else closes the card
+    let minSimilarity = 0.5;
+    svg.on('click', (e: MouseEvent) => {
+        const el = svg.node(), t = el ? d3.zoomTransform(el) : d3.zoomIdentity;
+        const n = el ? nearest(nodes, t.invert(d3.pointer(e, el)), 24 / t.k, minSimilarity) : null;
+        if (n?.show) setHtml('discoverGraphCard', showCard(n.show, n.c ? scoreLabel(n.c, 'similar') : '', n.c && seed.kind === 'show' ? seed.songs : new Set()));
+        show('discoverGraphCard', n !== null);
     });
-    svg.on('click', () => { show('discoverGraphCard', false); });
     threshold = (t: number): void => {
+        minSimilarity = t;
         dot.attr('visibility', d => !d.c || d.c.similarity >= t ? 'visible' : 'hidden');
         line.attr('visibility', d => d.weight >= t ? 'visible' : 'hidden');
     };
@@ -148,13 +178,18 @@ async function graph(seed: Seed, scored: readonly Scored[]): Promise<void> {
     d3.forceSimulation(nodes)
         .force('link', d3.forceLink(links).strength(1).distance(d => 20 + (1 - d.weight) * 350))
         .force('charge', d3.forceManyBody().strength(-15))
-        .force('center', d3.forceCenter(W / 2, H / 2))
+        .force('center', d3.forceCenter(L.w / 2, L.h / 2))
         .force('collision', d3.forceCollide(16))
         .on('tick', () => {
             const at = (n: number | GNode, k: 'x' | 'y'): number => typeof n === 'number' ? 0 : n[k] ?? 0;
             line.attr('x1', d => at(d.source, 'x')).attr('y1', d => at(d.source, 'y')).attr('x2', d => at(d.target, 'x')).attr('y2', d => at(d.target, 'y'));
             dot.attr('cx', d => d.x ?? 0).attr('cy', d => d.y ?? 0);
         });
+    drawLegend(svg);
+}
+
+/** The era colours, top left, labelled with the years that have shows. */
+function drawLegend(svg: Selection<SVGSVGElement, unknown, null, undefined>): void {
     const years = new Set(shows.map(s => Number(s.date.slice(0, 4))));
     const legend = svg.append('g').attr('class', 'graph-legend').attr('transform', 'translate(10, 10)');
     BANDS.forEach(([upTo, color], i) => {
@@ -214,6 +249,7 @@ export const discoverActions = defineActions({
         document.querySelectorAll<HTMLInputElement>('input[name="discoverMode"]').forEach(r => { r.disabled = graphView; if (graphView) r.checked = r.value === 'similar'; });
     },
     discoverRecommend: recommend,
+    discoverMore: () => { shown += PAGE; renderList(); },
     discoverRandom: () => {
         hideGraph();
         const excluded = listedDates(), recordedOnly = $input('discoverRecordings').checked;

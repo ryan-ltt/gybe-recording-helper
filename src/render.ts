@@ -100,6 +100,12 @@ export function card(o: { key: string; title: Part; meta?: Part; body?: Part; la
 
 export const note = (text: Part): Html => html`<p class="note">${text}</p>`;
 
+/** Result lists show this many at a time (finder, discover). */
+export const PAGE = 25;
+/** "show 25 more (N left)" or "show the last N", under a list with `left` items not shown. */
+export const moreButton = (left: number, action: ActionName): Html | false => left > 0 &&
+    html`<button class="btn-secondary" ${on('click', action)}>${left > PAGE ? html`show ${PAGE} more <span class="dim">(${left} left)</span>` : `show the last ${left}`}</button>`;
+
 // A lazy card body that is a filter box over rows: `rows(key, filter)` renders them.
 const filters = new Map<string, string>();   // card key → its filter text
 const filtered = new Map<string, (key: string, filter: string) => Html>();

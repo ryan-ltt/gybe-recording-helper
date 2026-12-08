@@ -1,8 +1,8 @@
 // Song finder: pick songs, see the shows that played them. Every change re-runs
 // the search (it's cheap) and is written to the hash so a search can be shared.
-import { $, $input, defineActions, html, join, on, setHtml, sortable, val, type Html } from './dom.ts';
+import { $, $input, defineActions, html, join, on, setHtml, sortable, touch, val, type Html } from './dom.ts';
 import { defineView, refresh, setQuery } from './router.ts';
-import { showCard } from './render.ts';
+import { moreButton, PAGE, showCard } from './render.ts';
 import { ALBUMS, PART_OF, SONGS, searchTerms } from './songs.ts';
 import { auth, canon, showIndex, shows, tracking, type Show } from './state.ts';
 
@@ -35,7 +35,6 @@ type Choice = keyof typeof CHOICES;
 type Opts = { [K in Choice]: keyof (typeof CHOICES)[K] };
 const DEFAULTS: Opts = { mode: 'any', order: 'unordered', sort: 'desc' };
 type Position = 'first' | 'last';
-const PAGE = 25;
 
 let picked: string[] = [];
 let positions = new Map<string, Position>();
@@ -56,9 +55,9 @@ function setYears(min: number, max: number): void {
     a.value = String(min); b.value = String(max);
     const [lo, hi] = bounds(), span = Math.max(1, hi - lo);
     $('yearLabel').textContent = min === max ? String(min) : `${min} – ${max}`;
-    // fill the track between the thumbs, whose centres run from 7px to width-7px
-    $('yearFill').style.left = `calc(7px + (100% - 14px) * ${(min - lo) / span})`;
-    $('yearFill').style.right = `calc(7px + (100% - 14px) * ${(hi - max) / span})`;
+    // fill the track between the thumbs, whose centres run from half a thumb in from each end (--thumb is bigger on touch screens)
+    $('yearFill').style.left = `calc(var(--thumb) / 2 + (100% - var(--thumb)) * ${(min - lo) / span})`;
+    $('yearFill').style.right = `calc(var(--thumb) / 2 + (100% - var(--thumb)) * ${(hi - max) / span})`;
 }
 
 // ─── Matching ─────────────────────────────────────────────────────────────
@@ -126,7 +125,7 @@ function renderSelected(): void {
         title="only sets that ${pos === 'first' ? 'open' : 'close'} with ${song}">${pos === 'first' ? 'opener' : 'closer'}</button>`;
     setHtml('finderSelected', picked.length === 0 ? html`<span class="dim">no songs selected.</span>` : html`<span class="selected-label">selected:</span>${picked.map((s, i) =>
         html`<span class="sel-chip" draggable="${drag}" data-idx="${i}">${numbered() ? `${i + 1}. ` : ''}${s}${posBtn(s, 'first')}${posBtn(s, 'last')}<button class="sel-remove" ${on('click', 'finderSong', s)} title="remove ${s}">×</button></span>`)}
-        <span class="help" tabindex="0">?<span class="help-tip"><b>opener / closer:</b> only show sets that start or end with that song.${drag && html`<br><br><b>drag</b> songs to change the order they must be played in.`}</span></span>`);
+        <span class="help" tabindex="0" ${on('click', 'help')}>?<span class="help-tip"><b>opener / closer:</b> only show sets that start or end with that song.${drag && html`<br><br><b>${touch() ? 'press and hold, then drag' : 'drag'}</b> songs to change the order they must be played in.`}</span></span>`);
 }
 
 function renderOptions(): void {
@@ -134,7 +133,7 @@ function renderOptions(): void {
         <span class="opt-label">${key === 'mode' ? 'match' : key}</span>
         <div class="opt-control"><div class="opt-tabs">${Object.entries(CHOICES[key]).map(([v, label]) =>
             html`<button class="opt-tab${opts[key] === v ? ' active' : ''}" ${on('click', 'finderOpt', `${key}:${v}`)}>${label}</button>`)}</div>
-            ${key === 'order' && html`<span class="help" tabindex="0">?<span class="help-tip"><b>in order:</b> your songs must appear in the setlist in the order you selected them, but other songs can appear between them.<br><br><b>back-to-back:</b> your songs must appear consecutively in the setlist, with nothing between them.</span></span>`}
+            ${key === 'order' && html`<span class="help" tabindex="0" ${on('click', 'help')}>?<span class="help-tip"><b>in order:</b> your songs must appear in the setlist in the order you selected them, but other songs can appear between them.<br><br><b>back-to-back:</b> your songs must appear consecutively in the setlist, with nothing between them.</span></span>`}
         </div>`)}`);
     const [min, max] = years();
     const parts: [string, boolean][] = [
@@ -166,7 +165,7 @@ function renderResults(): void {
     const left = matches.length - shown;
     setHtml('finderResults', html`<h2>${heading} (${matches.length} found)</h2>
         ${matches.slice(0, shown).map(m => showCard(m.show, m.label, highlight))}
-        ${left > 0 && html`<button class="btn-secondary" ${on('click', 'finderMore')}>${left > PAGE ? html`show ${PAGE} more <span class="dim">(${left} left)</span>` : `show the last ${left}`}</button>`}`);
+        ${moreButton(left, 'finderMore')}`);
 }
 
 function params(): URLSearchParams {

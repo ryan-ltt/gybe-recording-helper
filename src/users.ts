@@ -8,6 +8,9 @@ import { tapersOf } from './tapers.ts';
 
 type Loaded = { kind: 'loaded'; people: Person[] } | { kind: 'error'; message: string };
 let loaded: Loaded = { kind: 'loaded', people: [] };
+// The load in progress. On page load the view runs twice (on its own, then again when a saved login is restored),
+// and the second run must wait for the first's list, not read the empty one.
+let loading: Promise<Loaded> | null = null;
 const tabs = new Map<string, PersonTab>();
 
 async function load(): Promise<Loaded> {
@@ -63,7 +66,8 @@ defineLazy('user', { render: key => {
 
 // reloaded whenever the tab is opened, so a privacy change shows at once
 defineView('users', async (params, entered) => {
-    if (entered) { setHtml('usersList', note('loading...')); loaded = await load(); }
+    if (entered) { setHtml('usersList', note('loading...')); loading = load(); }
+    if (loading) { const pending = loading; loaded = await pending; if (loading === pending) loading = null; }
     const state = loaded;
     people = state.kind === 'loaded' ? state.people : [];
     const name = params.get('user')?.toLowerCase();

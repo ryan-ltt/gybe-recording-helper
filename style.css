@@ -18,6 +18,7 @@ html.dark {
 
 /* ─── Base ──────────────────────────────────────────────────────────────── */
 * { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }   /* no text inflation in landscape on phones */
 body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--mono); line-height: 1.6; }
 [hidden] { display: none !important; }
 header, main { max-width: 980px; margin: 0 auto; }   /* 900px of content plus padding */
@@ -67,7 +68,8 @@ html:not(.dark) .btn { background: #000; color: #fff; border-color: #000; }
 .btn:hover { opacity: 0.85; }
 .btn:disabled { opacity: 0.5; cursor: default; }
 .btn-secondary { display: inline-block; background: var(--panel); padding: 6px 16px; }
-.btn-secondary:hover, .header-btn:hover, .song-tag:hover, .album-btn:hover, .opt-tab:hover:not(.active) { background: var(--hover); }
+/* hover effects only where there is a real hover: on touch screens they stick after a tap */
+@media (hover: hover) { .btn-secondary:hover, .header-btn:hover, .song-tag:hover, .album-btn:hover, .opt-tab:hover:not(.active) { background: var(--hover); } }
 .big { font-size: 15px; padding: 10px 24px; margin: 8px 0 24px; }
 .button-row .btn + .btn { margin-left: 6px; }
 .button-row .btn-secondary { margin-left: 8px; }
@@ -118,7 +120,7 @@ html.dark .switch input:not(:checked) + span::before { background: #aaa; }
 .header-auth { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 8px; font-size: 12px; }
 .header-user { color: inherit; }
 .overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); z-index: 1000; display: flex; align-items: center; justify-content: center; }
-.modal, .dialog { position: relative; width: 100%; max-width: 360px; padding: 24px 28px; background: var(--panel); border: 2px solid var(--line); }
+.modal, .dialog { position: relative; width: calc(100% - 32px); max-width: 360px; max-height: calc(100% - 32px); overflow-y: auto; padding: 24px 28px; background: var(--panel); border: 2px solid var(--line); }
 .modal label { display: block; font-size: 11px; color: var(--dim); }
 .modal input { display: block; width: 100%; margin: 4px 0 12px; padding: 7px 10px; border: 2px solid var(--line); font: 13px var(--mono); background: var(--panel); color: var(--text); }
 .modal .small { margin-top: 12px; }
@@ -135,13 +137,13 @@ html.dark .toast { background: #3a1a1a; color: #ff9b9b; border-color: #ff6b6b; }
 .tabs { display: flex; border-bottom: 2px solid var(--line); }
 .tab-btn { position: relative; padding: 8px 20px; margin: 0 -2px -2px 0; font-size: 14px; background: transparent; color: var(--dim);
     border: 2px solid var(--line); border-bottom-color: transparent; cursor: pointer; }
-.tab-btn:hover:not(.active) { background: rgba(255, 255, 255, 0.5); color: var(--text); }
+@media (hover: hover) { .tab-btn:hover:not(.active) { background: rgba(255, 255, 255, 0.5); color: var(--text); } }
 .tab-btn.active { z-index: 1; background: var(--panel); color: var(--text); font-weight: bold; border-bottom-color: var(--panel); }
 .subtabs { display: flex; flex-wrap: wrap; gap: 0 24px; padding: 0 18px; background: var(--panel); border: 2px solid var(--line); border-block: none; }
 .subtab-btn { display: inline-flex; flex-direction: column; align-items: center; padding: 9px 0 7px; font-size: 13px; background: none; border: none;
     border-bottom: 3px solid transparent; color: var(--dim); cursor: pointer; }
 .subtab-btn::after { content: attr(data-label); font-weight: bold; height: 0; overflow: hidden; visibility: hidden; }   /* reserve the bold width */
-.subtab-btn:hover:not(.active) { color: var(--text); border-bottom-color: #bbb; }
+@media (hover: hover) { .subtab-btn:hover:not(.active) { color: var(--text); border-bottom-color: #bbb; } }
 .subtab-btn.active { color: var(--text); font-weight: bold; border-bottom-color: var(--text); }
 .view { padding-top: 20px; }
 /* sub-tabs inside a card (profile, users) */
@@ -164,7 +166,7 @@ html.dark .toast { background: #3a1a1a; color: #ff9b9b; border-color: #ff6b6b; }
 .fold-meta { font-size: 12px; color: var(--dim); text-align: right; }
 .card { border: 2px solid var(--line); background: var(--panel); margin-bottom: 12px; }
 .card > .fold-head { padding: 14px 18px; }
-.card > .fold-head:hover { background: var(--hover); }
+@media (hover: hover) { .card > .fold-head:hover { background: var(--hover); } }
 .card > .fold-body { border-top: 2px solid var(--line); padding: 14px 18px; font-size: 12px; }
 .card-title { font-size: 16px; font-weight: bold; }
 .card-title .sub, .sub { font-size: 11px; font-weight: normal; color: var(--dim); margin-top: 2px; }
@@ -176,7 +178,7 @@ html.dark .toast { background: #3a1a1a; color: #ff9b9b; border-color: #ff6b6b; }
 .year-group { border: 2px solid var(--line); background: var(--panel); margin-bottom: 10px; }
 .year-group.complete { border-color: var(--gold); }
 .year-group > .fold-head { padding: 10px 14px; }
-.year-group > .fold-head:hover { background: var(--hover); }
+@media (hover: hover) { .year-group > .fold-head:hover { background: var(--hover); } }
 .year-group > .fold-body { border-top: 2px solid var(--line); padding: 10px 14px; }
 .year-label { font-size: 14px; font-weight: bold; }
 .section-break { display: flex; align-items: center; gap: 12px; margin: 30px 0 14px; font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--dim); }
@@ -195,7 +197,7 @@ html.dark .toast { background: #3a1a1a; color: #ff9b9b; border-color: #ff6b6b; }
 .row-date { font-weight: bold; white-space: nowrap; }
 .row-venue { color: var(--dim); flex: 1; }
 .row-recs { white-space: nowrap; }
-.rec { color: var(--link); text-decoration: none; border-bottom: 1px solid var(--link); margin-left: 6px; }
+.rec { white-space: nowrap; color: var(--link); text-decoration: none; border-bottom: 1px solid var(--link); margin-left: 6px; }
 .rec.best-rec, .best-rec { background: var(--best); color: var(--best-text); padding: 0 3px; border-bottom: none; border-radius: 2px; }
 .flash { animation: flash 2.5s ease-out; }
 @keyframes flash { from { background: var(--flash); } to { background: transparent; } }
@@ -258,14 +260,15 @@ html.dark .opts-box { border-color: var(--line); }
 .sel-remove { background: none; border: none; color: inherit; cursor: pointer; font-size: 14px; line-height: 1; padding: 0 2px 0 6px; opacity: 0.7; }
 .pos-btn { font-size: 11px; padding: 0 6px; margin-left: 6px; background: transparent; border: 1px solid currentColor; color: inherit; cursor: pointer; line-height: 1.5; opacity: 0.8; }
 .pos-btn.active { background: var(--mark); color: var(--mark-text); border-color: var(--mark); opacity: 1; }
-.year-slider { position: relative; width: 240px; max-width: 100%; height: 20px; }
+/* --thumb: the thumb's full size, for the fill in finder.ts. It is bigger on touch screens; the extra is a transparent border to tap. */
+.year-slider { --thumb: 14px; position: relative; width: 240px; max-width: 100%; height: 20px; }
 .year-bg, .year-fill { position: absolute; height: 4px; top: 8px; pointer-events: none; }
 .year-bg { left: 0; right: 0; background: #a8c4d0; }
 .year-fill { background: var(--text); }
 html.dark .year-bg { background: #3a6070; }
 .year-slider input { position: absolute; left: 0; width: 100%; top: 8px; height: 4px; margin: 0; appearance: none; background: transparent; pointer-events: none; }
-.year-slider input::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -5px; background: var(--text); border: none; cursor: pointer; pointer-events: all; }
-.year-slider input::-moz-range-thumb { width: 14px; height: 14px; background: var(--text); border: none; border-radius: 0; cursor: pointer; pointer-events: all; }
+.year-slider input::-webkit-slider-thumb { appearance: none; box-sizing: content-box; width: 14px; height: 14px; border: calc((var(--thumb) - 14px) / 2) solid transparent; background-clip: padding-box; margin-top: calc(2px - var(--thumb) / 2); background-color: var(--text); cursor: pointer; pointer-events: all; }
+.year-slider input::-moz-range-thumb { box-sizing: content-box; width: 14px; height: 14px; border: calc((var(--thumb) - 14px) / 2) solid transparent; background-clip: padding-box; background-color: var(--text); border-radius: 0; cursor: pointer; pointer-events: all; }
 .year-slider input::-webkit-slider-runnable-track { height: 4px; background: transparent; }
 @media (max-width: 640px) { .opt-grid { grid-template-columns: 1fr; gap: 4px; } }
 
@@ -333,7 +336,7 @@ html.dark .year-bg { background: #3a6070; }
 .stats-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .stats-table .song { white-space: normal; min-width: 160px; }
 .stats-table tbody tr { cursor: pointer; }
-.stats-table tbody tr:hover { background: var(--hover); }
+@media (hover: hover) { .stats-table tbody tr:hover { background: var(--hover); } }
 .stats-table.static th, .stats-table.static tbody tr { cursor: default; }
 .stats-table.static tbody tr:hover { background: none; }
 .breadcrumb { font-size: 13px; margin-bottom: 14px; }
@@ -354,8 +357,8 @@ html.dark .year-bg { background: #3a6070; }
 .perf-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
 .list-title { font-size: 12px; font-weight: bold; margin-bottom: 4px; }
 .perfs { list-style: none; padding: 0; margin: 0; font-size: 12px; }
-.perfs li { padding: 4px 0; border-bottom: 1px solid var(--rule); }
-.perfs a { display: flex; gap: 10px; }
+.perfs li { border-bottom: 1px solid var(--rule); }
+.perfs a { display: flex; gap: 10px; padding: 4px 0; }
 .perf-len { font-weight: bold; min-width: 52px; font-variant-numeric: tabular-nums; }
 .perf-venue { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -439,7 +442,7 @@ html.dark .year-bg { background: #3a6070; }
 .pred-group { border-top: 1px solid #eee; }
 .pred-group:first-child { border-top: none; }
 .pred-group > .fold-head { align-items: center; gap: 8px; padding: 8px 12px; font-size: 12px; }
-.pred-group > .fold-head:hover { background: #f5f5f5; }
+@media (hover: hover) { .pred-group > .fold-head:hover { background: #f5f5f5; } }
 .pred-group-toggle { width: 10px; color: #888; }
 .pred-group-label { font-weight: bold; }
 .pred-group-meta { margin-left: auto; color: #5c6870; font-size: 11px; }
@@ -455,6 +458,9 @@ html.dark .year-bg { background: #3a6070; }
 .pred-result-row { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
 .pred-result-up { color: var(--pos); }
 .pred-result-down { color: #c00; }
+/* what the hover text says, written out where there is no hover (see the touch screen section) */
+.pred-result-detail, .pred-pays { display: none; }
+.pred-result-detail { font-size: 11px; line-height: 1.4; color: var(--faint); }
 /* leaderboard and someone's bets */
 .pred-user-select { font-size: 12px; padding: 3px 6px; border: 1px solid #bbb; background: white; color: inherit; cursor: pointer; max-width: 180px; }
 .pred-scroll { overflow-x: auto; }
@@ -500,7 +506,7 @@ html .pred-table.pred-bets-table .pred-lost-row td:first-child { color: #aaa; }
 .pred-stat-value-small { font-size: 13px; line-height: 1.35; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 /* the bet dialog */
 #predDialog { background: rgba(0, 0, 0, 0.45); }
-.pred-dialog-inner { background: white; border: 2px solid black; padding: 16px; max-width: 340px; width: calc(100% - 32px); }
+.pred-dialog-inner { background: white; border: 2px solid black; padding: 16px; max-width: 340px; width: calc(100% - 32px); max-height: calc(100% - 32px); overflow-y: auto; }
 .pred-dialog-title { font-size: 14px; font-weight: bold; margin-bottom: 4px; }
 .pred-dialog-sub { font-size: 12px; color: #666; margin-bottom: 10px; }
 .pred-dialog-cap { font-size: 11px; color: #a60; margin-bottom: 8px; }
@@ -519,7 +525,7 @@ html.dark .pred-market, html.dark .pred-group, html.dark .pred-kind, html.dark .
 html.dark .pred-total, html.dark .pred-pool, html.dark .pred-group-meta { color: #8fa6b4; }
 html.dark .pred-bar { background: #24384a; }
 html.dark .pred-mult { color: #b8ccd6; }
-html.dark .pred-group > .fold-head:hover { background: #253545; }
+@media (hover: hover) { html.dark .pred-group > .fold-head:hover { background: #253545; } }
 html.dark .pred-group-toggle { color: #a8bcc8; }
 html.dark .pred-group > .fold-body .pred-market { border-top-color: #24303f; }
 html.dark .pred-results { border-bottom-color: #2c3e50; }
@@ -558,14 +564,104 @@ html.dark .pred-dialog-note { color: #8fa6b4; }
 .item-venue { font-size: 11px; color: var(--dim); margin-left: 6px; }
 .item-id { font-size: 11px; color: var(--dim); }
 
+/* ─── Phones ────────────────────────────────────────────────────────────── */
+/* Same look, re-flowed for a narrow screen. Nothing here applies above 640px. */
 @media (max-width: 640px) {
     header { padding: 14px 16px; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
     .header-auth { position: static; transform: none; }
-    .header-btn { padding: 6px 12px; }
+    .header-btn { height: 34px; min-width: 40px; padding: 0 12px; justify-content: center; line-height: 1; }   /* the ☕ emoji no longer makes its button taller */
     h1 { font-size: 22px; }
     main { padding: 0 16px 40px; }
-    .subtabs { gap: 0 16px; padding: 0 12px; }
-    .subtab-btn { font-size: 12px; white-space: nowrap; }
-    .pred-pool, .pred-mine { display: none; }
+    .intro { font-size: 13px; margin: 10px 0; }
+    #lastUpdatedLabel a { white-space: nowrap; }
+
+    /* sub-tabs: one row that scrolls sideways, instead of a lone tab wrapping onto a second row */
+    .subtabs { gap: 0 16px; padding: 0 12px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+    .subtabs::-webkit-scrollbar { display: none; }
+    .subtab-btn { font-size: 12px; white-space: nowrap; flex-shrink: 0; }
+
+    /* cards: title on the left, +/− pinned top right, the counts move under the title when they don't fit beside it */
+    .card > .fold-head { position: relative; flex-wrap: wrap; justify-content: space-between; row-gap: 2px; padding: 12px 40px 12px 14px; }
+    .card > .fold-head > .fold-side { margin-left: 0; }
+    .card > .fold-head > .fold-side > .fold-sign { position: absolute; right: 14px; top: 12px; margin: 0; line-height: 25px; }
+    .card .card > .fold-head > .fold-side > .fold-sign { top: 10px; line-height: 22px; }
+    .card .card > .fold-head { padding: 10px 36px 10px 12px; }
+    .card .card > .fold-head > .fold-side > .fold-sign { right: 12px; }
+    .card > .fold-body { padding: 12px; }
+    .year-group > .fold-head, .year-group > .fold-body { padding-left: 12px; padding-right: 12px; }
+    .result-show { padding: 12px 14px; }
+    .show-venue, .show-length { margin-left: 8px; }
+
+    /* show rows: date, recordings and +/− on the first line, the venue below, then the tracking buttons */
+    .show-row { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "date recs sign" "venue venue venue" "acts acts acts"; gap: 0 10px; align-items: baseline; }
+    .show-row > .row-date { grid-area: date; }
+    .show-row > .row-recs { grid-area: recs; justify-self: end; }
+    .show-row > .fold-sign { grid-area: sign; }
+    .show-row > .row-venue { grid-area: venue; }
+    .show-row > .track-btns { grid-area: acts; margin: 4px 0 2px; gap: 8px; }
+    .track-btn { font-size: 11px; padding: 2px 10px; }
+    .lineage-row { flex-wrap: wrap; gap: 0 12px; }
+
+    /* song finder: the picked songs scroll sideways in one line, so the sticky bar stays short */
+    .finder-bar { padding: 8px 12px; max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: contain; }
+    .finder-bar-row { align-items: center; }
+    .selected-list { display: flex; align-items: center; min-width: 0; overflow-x: auto; scrollbar-width: none; line-height: 1.6; }
+    .selected-list::-webkit-scrollbar { display: none; }
+    .selected-label { display: none; }   /* the chips speak for themselves, and the room goes to them */
+    .sel-chip, .selected-list .help { flex-shrink: 0; white-space: nowrap; }
+    .album-btn { white-space: normal; text-align: left; }
+    .opts-box { padding: 12px 12px 8px; }
+
+    /* discover */
+    .button-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 24px; }   /* "clear" wrapped onto its own line, indented */
+    .button-row .big { margin: 0; }
+    .controls.column label { display: inline-block; padding: 3px 0; }
+    .graph { height: 420px; }
+
+    /* lengths: the song column stays put while the table scrolls sideways */
+    .stats-table th:first-child, .stats-table td:first-child { position: sticky; left: 0; z-index: 1; background: var(--panel); box-shadow: 1px 0 0 var(--rule); }
+    .stats-table .song { min-width: 130px; }
+
+    /* predictions */
+    .pred-pool { display: none; }
+    /* what you hold moves to its own line under the outcome, with what it pays */
+    .pred-row-inner { flex-wrap: wrap; row-gap: 0; }
+    .pred-outcome { flex-basis: 0; }   /* the first line never wraps: long names end in "…" as before */
+    .pred-mine { order: 1; flex: 1 0 100%; text-align: left; }
+    .pred-mine:empty { display: none; }
+    .pred-pays { display: inline; }
     .pred-results { grid-template-columns: 1fr; }
+    .pred-market { padding: 10px 0 12px; }
+    .pred-group > .fold-head { padding: 8px 0; }
+    .pred-bet-btn { padding: 4px 12px; }
+
+    /* the smallest text (9–10px) comes up to 11px */
+    .rip-tag, .len, .note-label, .note-mark, .unsaved, .song-tag .count, .section-break, .stat-hint, .pred-kind, .pred-table th,
+    .pred-stat-label, .pred-dialog-note, .card-title .rip-tag { font-size: 11px; }
+}
+
+/* ─── Touch screens ─────────────────────────────────────────────────────── */
+@media (pointer: coarse) {
+    /* iOS zooms into any text box under 16px when it's focused, and stays zoomed */
+    input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), select, textarea { font-size: 16px !important; }
+    /* bigger places to tap, without changing how the controls look */
+    .pos-btn, .sel-remove, .track-btn, .rec, .seed-tag .link-btn, .vote-btn, .pick-list .remove { position: relative; }
+    .pos-btn::after, .sel-remove::after, .track-btn::after, .rec::after, .seed-tag .link-btn::after, .close-btn::after, .help::after {
+        content: ''; position: absolute; inset: -6px -4px;   /* small enough not to cover the row's own tap-to-open */
+    }
+    .sel-remove::after, .seed-tag .link-btn::after, .close-btn::after { inset: -12px -8px; }
+    .help::after { inset: -10px; border-radius: 50%; }
+    .switch-row, .privacy-label { min-height: 32px; }
+    /* press and hold to drag (dom.ts): no text selection or link menu, and show what's held and where it will land */
+    .sel-chip[draggable="true"], .pick-list li.mine { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+    .dragging { opacity: 0.55; }
+    .drop-over { outline: 2px dashed var(--link); outline-offset: 1px; }
+    .year-slider { --thumb: 24px; height: 32px; }
+    .year-bg, .year-fill, .year-slider input { top: 14px; }
+}
+/* tooltips can't be hovered: "?" opens on a tap (finder.ts), as a panel along the bottom of the screen */
+@media (hover: none) {
+    .pred-result-detail { display: block; }   /* under the name */
+    .help:hover .help-tip, .help:focus .help-tip { display: none; }
+    .help.open .help-tip { display: block; position: fixed; left: 12px; right: 12px; top: auto; bottom: 12px; width: auto; transform: none; font-size: 13px; padding: 10px 14px; }
 }

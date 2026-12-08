@@ -44,8 +44,8 @@ function median(values: readonly number[]): number | null {
 
 const COLUMNS = {
     song: { label: 'song', title: '' }, played: { label: 'played', title: '' }, first: { label: 'first', title: '' }, last: { label: 'last', title: '' },
-    typical: { label: 'typical', title: 'median length across timed performances' }, shortest: { label: 'shortest', title: '' },
-    longest: { label: 'longest', title: '' }, timed: { label: 'timed', title: 'performances with a trusted length' },
+    typical: { label: 'typical', title: 'median length of timed performances' }, shortest: { label: 'shortest', title: '' },
+    longest: { label: 'longest', title: '' }, timed: { label: 'timed', title: 'how many performances were manually timed' },
 } as const;
 type Column = keyof typeof COLUMNS;
 const DURATION: ReadonlySet<Column> = new Set(['typical', 'shortest', 'longest']);
@@ -85,7 +85,8 @@ function table(): Html {
             const v = r[c];
             return html`<td class="${num(c)}${c === 'song' ? ' song' : ''}">${v === null ? html`<span class="dim">—</span>` : DURATION.has(c) ? formatDuration(Number(v)) : v}</td>`;
         })}</tr>`)}</tbody></table></div>
-        <p class="stats-note">song lengths are timed by hand. shows since 2010 include outro drone in the last song</p>`;
+        <p class="stats-note">typical: median length of timed performances. timed: how many performances were manually timed<br>
+            song lengths are timed by hand. shows since 2010 include outro drone in the last song</p>`;
 }
 
 function songDetail(song: string): Html {
