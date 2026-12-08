@@ -154,12 +154,19 @@ function leaderboard(b: Board): { meta: string; body: Html } {
     if (rows.length === 0) return { meta: '', body: note('nobody has placed a bet yet.') };
     const live = new Set(b.markets.filter(m => m.status === 'open' || m.status === 'locked').map(m => m.id));
     const at = (u: string): Bet[] => b.bets.filter(x => x.user_id === u && live.has(x.market_id));
-    // the chance every live bet hits: different markets multiply (at the first bet's price), and two outcomes of one market can't both win
+    // the chance every live bet hits: different markets multiply, and two outcomes of one market can't both win.
+    // Several bets on one outcome count at their stake-weighted average price (bets with no recorded price aside).
     const chance = (bets: readonly Bet[]): number | null => {
         if (bets.length === 0) return null;
-        const picked = new Map<number, Bet>();
-        for (const x of bets) { const p = picked.get(x.market_id); if (!p) picked.set(x.market_id, x); else if (p.outcome !== x.outcome) return 0; }
-        return [...picked.values()].reduce((t, x) => t * Math.max(0, x.prior_at_bet ?? 0), 1);
+        const byMarket = new Map<number, Bet[]>();
+        for (const x of bets) byMarket.set(x.market_id, [...(byMarket.get(x.market_id) ?? []), x]);
+        let all = 1;
+        for (const list of byMarket.values()) {
+            if (new Set(list.map(x => x.outcome)).size > 1) return 0;
+            const priced = list.filter(x => (x.prior_at_bet ?? 0) > 0), staked = sumStakes(priced);
+            all *= staked > 0 ? priced.reduce((t, x) => t + x.stake * (x.prior_at_bet ?? 0), 0) / staked : 0;
+        }
+        return all;
     };
     const rank = rows.findIndex(r => r.user_id === me());
     return {
