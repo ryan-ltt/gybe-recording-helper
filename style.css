@@ -207,8 +207,8 @@ html.dark .toast { background: #3a1a1a; color: #ff9b9b; border-color: #ff6b6b; }
 .lineage { font-size: 11px; padding: 2px 0 4px; border-bottom: 1px solid var(--rule); }
 .lineage-row { display: flex; gap: 12px; padding: 3px 0; }
 .lineage-row .rec { margin: 0; white-space: nowrap; }
-.track-btns { display: inline-flex; gap: 4px; }
-.track-btn { font-size: 10px; padding: 0 6px; background: var(--panel); border: 1px solid var(--faint); color: var(--dim); cursor: pointer; }
+.track-btns { display: inline-flex; gap: 6px; }
+.track-btn { font-size: 11px; padding: 2px 8px; white-space: nowrap; background: var(--panel); border: 1px solid var(--faint); color: var(--dim); cursor: pointer; }
 .track-btn.active { background: var(--text); color: var(--on-text); border-color: var(--text); }
 .note-wrap { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--rule); }
 .note-wrap:not(.below) { margin-top: 0; padding-top: 0; border-top: none; }
@@ -599,7 +599,7 @@ html.dark .pred-dialog-note { color: #8fa6b4; }
     .show-row > .fold-sign { grid-area: sign; }
     .show-row > .row-venue { grid-area: venue; }
     .show-row > .track-btns { grid-area: acts; margin: 4px 0 2px; gap: 8px; }
-    .track-btn { font-size: 11px; padding: 2px 10px; }
+    .track-btn { padding: 2px 10px; }
     .lineage-row { flex-wrap: wrap; gap: 0 12px; }
 
     /* song finder: the picked songs scroll sideways in one line, so the sticky bar stays short */
