@@ -18,16 +18,9 @@ jobs:
         with:
           python-version: '3.x'
 
+      # also reapplies human-song-lengths.csv and tapers.json, even on days with nothing new
       - name: Check for new shows and recordings
-        run: python update-shows.py --skip-prune
-
-      # picks up edits to human-song-lengths.csv even on days with nothing new
-      - name: Apply human song timings
-        run: python track_lengths.py
-
-      # …and edits to tapers.json (aliases, per-recording credit fixes)
-      - name: Apply taper credit fixes
-        run: python tapers.py
+        run: python -m pipeline gybe --skip-prune
 
       - uses: actions/setup-node@v5
         with:
@@ -35,7 +28,7 @@ jobs:
 
       - name: Install prediction deps
         continue-on-error: true
-        run: npm install --no-save @supabase/supabase-js
+        run: npm ci --omit=dev
 
       # never let a predictions failure stop the setlist commit below: the site's
       # core data must land even if supabase is unreachable.
@@ -44,13 +37,13 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-        run: node sync-predictions.js
+        run: node sync-predictions.ts
 
       - name: Commit and push if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add setlists.json .last-update last-update.js changelog.json
+          git add setlists.json .last-update changelog.json
           git diff --staged --quiet && echo "Nothing to commit." || \
             git commit -m "chore: update shows and recordings [skip ci]"
           git push

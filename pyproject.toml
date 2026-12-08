@@ -1,0 +1,20 @@
+# Lint/type config for pipeline/ (stdlib-only; run: mypy && ruff check)
+[tool.mypy]
+files = ["pipeline"]
+strict = true
+warn_unreachable = true
+
+[[tool.mypy.overrides]]
+module = ["yt_dlp"]   # optional, only for `enrich --youtube`
+ignore_missing_imports = true
+
+[tool.ruff]
+target-version = "py312"
+include = ["pipeline/*.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "SIM", "C90", "PL", "RUF", "I"]
+ignore = ["E501", "PLR2004", "PLR0913"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10

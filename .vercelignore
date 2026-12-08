@@ -1,6 +1,7 @@
 # Tooling scripts - not part of the site
-*.py
-scrape-gybe.js
+pipeline/
+pyproject.toml
+sync-predictions.ts
 human-song-lengths.csv
 scrape-log.txt
 broken-venues.txt

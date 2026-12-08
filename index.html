@@ -4,1927 +4,238 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>gybe recording helper</title>
-    <script>if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark');</script>
+    <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark');</script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
-    <script src="config.js" onerror="void 0"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-    <script src="last-update.js"></script>
-    <script src="recommendations.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
-    <link rel="stylesheet" href="index.css">
-    <style>
-        /* Two-level tabs. The selected group tab is white and opens, with no line
-           between them, into a white strip holding that group's sub-tabs, so the
-           shared background shows which sub-tabs belong to it. Group tabs are
-           boxed; sub-tabs are underlined, so the two levels never look alike.
-           The box is only as wide as its contents; the line under it runs the
-           full width of the page. */
-        .tabnav {
-            margin: 20px 0 0 0;
-            border-bottom: 2px solid black;
-        }
-        .tabnav-inner {
-            display: flex;
-            flex-direction: column;
-            width: fit-content;
-            max-width: 100%;
-            position: relative;
-            margin-bottom: -2px;                 /* sit on the line so the active underline merges with it */
-        }
-        .tabs {
-            display: flex;
-            border-bottom: 2px solid black;
-        }
-        .tab-btn {
-            position: relative;
-            padding: 8px 20px;
-            margin: 0 -2px -2px 0;               /* overlap neighbours and the row's line */
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 14px;
-            background: transparent;
-            border: 2px solid black;
-            border-bottom-color: transparent;
-            color: #444;
-            cursor: pointer;
-            transition: background 0.1s;
-        }
-        .tab-btn:hover:not(.active) { background: rgba(255,255,255,0.5); color: black; }
-        .tab-btn.active {
-            z-index: 1;
-            background: white;
-            color: black;
-            font-weight: bold;
-            border-bottom-color: white;          /* hides the row's line under it */
-        }
-        .subtabs {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0 24px;
-            padding: 0 18px;
-            background: white;
-            border: 2px solid black;
-            border-top: none;
-            border-bottom: none;                 /* .tabnav's full-width line closes it */
-        }
-        .subtab-btn {
-            display: inline-flex;
-            flex-direction: column;
-            align-items: center;
-            padding: 9px 0 7px;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 13px;
-            background: none;
-            border: none;
-            border-bottom: 3px solid transparent;
-            color: #555;
-            cursor: pointer;
-        }
-        /* reserve the bold width so selecting a sub-tab doesn't shift the row */
-        .subtab-btn::after {
-            content: attr(data-label);
-            font-weight: bold;
-            height: 0;
-            overflow: hidden;
-            visibility: hidden;
-        }
-        .subtab-btn:hover:not(.active) { color: black; border-bottom-color: #bbb; }
-        .subtab-btn.active { color: black; font-weight: bold; border-bottom-color: black; }
-        .subtab-btn[hidden] { display: none; }
-        .tab-btn:focus-visible, .subtab-btn:focus-visible { outline: 2px solid #0066cc; outline-offset: 2px; }
-        .tab-panel {
-            display: none;
-            padding-top: 20px;
-        }
-        .tab-panel.active {
-            display: block;
-        }
-        .song-grid {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin: 16px 0;
-        }
-        .song-tag {
-            padding: 6px 14px;
-            border: 2px solid black;
-            background: white;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 13px;
-            cursor: pointer;
-            user-select: none;
-            transition: all 0.15s ease;
-        }
-        .song-tag:hover { background: #eee; }
-        .song-tag.selected { background: black; color: white; }
-        .finder-intro {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 8px 16px;
-            margin: 0 0 12px 0;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-        }
-        .finder-intro p { font-size: 13px; color: inherit; margin: 0; }
-        .finder-sort { display: flex; align-items: center; gap: 6px; flex-shrink: 0; font-size: 12px; }
-        /* selection + options: sticks to the top of the screen while you scroll the results */
-        .finder-bar {
-            position: sticky;
-            top: 0;
-            z-index: 5;
-            margin: 16px 0 0 0;
-            padding: 10px 14px;
-            background: white;
-            border: 2px solid black;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 13px;
-        }
-        .finder-bar-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-        .finder-bar .finder-clear { margin: 2px 0 0 0; padding: 3px 12px; font-size: 12px; flex-shrink: 0; }
-        .finder-bar [hidden] { display: none !important; }   /* .clear-btn etc. set display */
-        .finder-opts { margin-top: 8px; }
-        .finder-opts summary { cursor: pointer; user-select: none; font-size: 12px; color: #555; }
-        .finder-opts summary:hover .finder-opts-title { text-decoration: underline; }
-        .finder-opts-title { color: black; font-weight: bold; margin-right: 4px; }
-        #finderOptsSummary .opt-changed { color: black; font-weight: bold; }
-        /* the expanded options: an inset panel with a label column and a control column */
-        .finder-opts-box {
-            margin-top: 10px;
-            padding: 14px 16px 10px;
-            background: #f3f7f9;
-            border: 1px solid #c5d3da;
-        }
-        .opt-grid {
-            display: grid;
-            grid-template-columns: max-content 1fr;
-            gap: 12px 18px;
-            align-items: center;
-        }
-        .opt-label {
-            font-size: 12px;
-            color: #56606a;
-        }
-        .opt-control.opt-switches { flex-direction: column; align-items: flex-start; gap: 8px; }
-        .opt-switch { display: flex; align-items: center; gap: 10px; font-size: 12px; cursor: pointer; }
-        .opt-control { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
-        .opt-value { font-size: 12px; font-variant-numeric: tabular-nums; }
-        .finder-opts-box .year-slider-track { width: 240px; max-width: 100%; }
-        .opt-footer { display: flex; justify-content: flex-end; min-height: 18px; margin-top: 6px; }
-        .opt-reset {
-            background: none; border: none; padding: 0; cursor: pointer;
-            font-family: Monaco, 'JetBrains Mono', monospace; font-size: 11px;
-            color: #555; text-decoration: underline;
-        }
-        .opt-reset:hover { color: black; }
-        .opt-tab:focus-visible, .opt-reset:focus-visible, .finder-opts summary:focus-visible,
-        .opt-switch input:focus-visible + .toggle-slider {
-            outline: 2px solid #0066cc; outline-offset: 2px;
-        }
-        html.dark .finder-opts summary { color: #a8bcc8; }
-        html.dark .finder-opts-title, html.dark #finderOptsSummary .opt-changed { color: #eaf2f5; }
-        html.dark .finder-opts-box { background: #16202c; border-color: #2c3e50; }
-        html.dark .opt-label { color: #8fa6b4; }
-        html.dark .opt-reset { color: #a8bcc8; }
-        html.dark .opt-reset:hover { color: #eaf2f5; }
-        @media (max-width: 640px) {
-            .opt-grid { grid-template-columns: 1fr; gap: 4px; }
-            .opt-label:not(:first-child) { margin-top: 10px; }
-            .finder-opts-box { padding: 12px 12px 8px; }
-        }
-        .finder-empty { color: #555; font-size: 12px; }
-        .results .finder-more { margin: 4px 0 24px 0; }
-        html.dark .finder-bar { background: #1e2a38; border-color: #2c3e50; }
-        html.dark .finder-empty { color: #b8ccd6; }
-        .selected-list {
-            margin: 0;
-            font-size: 13px;
-            color: inherit;
-            line-height: 2;
-        }
-        .selected-list .sel-chip {
-            display: inline-block;
-            background: black;
-            color: white;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-            line-height: 1.6;
-            padding: 3px 6px 3px 10px;
-            margin: 3px 4px 3px 0;
-        }
-        .sel-chip[draggable="true"] { cursor: grab; }
-        .sel-chip .sel-remove {
-            background: none; border: none; color: inherit; cursor: pointer;
-            font-size: 14px; line-height: 1; padding: 0 2px 0 6px; opacity: 0.7; vertical-align: middle;
-        }
-        .sel-chip .sel-remove:hover { opacity: 1; }
-        .selected-label { margin-right: 6px; }
-        html.dark .selected-list .sel-chip { background: #eaf2f5; color: #0e1824; }
-        .find-btn {
-            display: inline-block;
-            padding: 10px 24px;
-            background: black;
-            color: white;
-            border: 2px solid black;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 15px;
-            cursor: pointer;
-            margin: 8px 0 24px 0;
-            transition: all 0.15s;
-        }
-        .find-btn:hover { background: white; color: black; }
-        .clear-btn {
-            display: inline-block;
-            padding: 10px 24px;
-            background: white;
-            color: black;
-            border: 2px solid black;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 15px;
-            cursor: pointer;
-            margin: 8px 0 24px 8px;
-            transition: all 0.15s;
-        }
-        .clear-btn:hover { background: #eee; }
-        /* show dates that open the show on the shows tab */
-        a.show-link {
-            color: inherit;
-            text-decoration: underline dotted;
-            text-decoration-thickness: 1px;
-            text-underline-offset: 3px;
-        }
-        a.show-link:hover { text-decoration-style: solid; color: inherit; }
-        html.dark a.show-link, html.dark a.show-link:hover { color: inherit; }
-        html.dark a.taper-link, html.dark a.taper-link:hover { color: inherit; }
-        .results { margin-top: 8px; }
-        .result-show {
-            border: 2px solid black;
-            background: white;
-            margin-bottom: 12px;
-            padding: 14px 18px;
-        }
-        .result-show .show-header {
-            display: flex;
-            flex-wrap: wrap;                     /* match count drops below on narrow screens */
-            justify-content: space-between;
-            align-items: baseline;
-            gap: 2px 12px;
-            margin-bottom: 8px;
-        }
-        .result-show .show-date {
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 15px;
-            font-weight: bold;
-        }
-        .result-show .show-venue {
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-            color: #555;
-            margin-left: 10px;
-        }
-        .result-show .match-count {
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 13px;
-            color: #333;
-            white-space: nowrap;
-        }
-        .result-show .setlist {
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-            color: #333;
-            line-height: 1.8;
-        }
-        .result-show .setlist .matched {
-            font-weight: bold;
-            color: black;
-            background: #ffe066;
-            padding: 0 2px;
-        }
-        .recordings {
-            margin-top: 8px;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-        }
-        .recordings a {
-            display: inline-block;
-            margin-right: 10px;
-            color: #0066cc;
-            text-decoration: none;
-            border-bottom: 1px solid #0066cc;
-        }
-        .recordings a:hover { color: #004499; border-bottom-color: #004499; }
-        .rec-label { color: #555; margin-right: 4px; }
-        .recordings .rec-len { color: #888; font-size: 11px; margin: 0 14px 0 -5px; }
-        .song-len {
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 10px;
-            color: #888;
-        }
-        .result-show .show-length {
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-            color: #888;
-            margin-left: 10px;
-        }
-        /* Song stats */
-        .stats-table-wrap { overflow-x: auto; border: 2px solid black; background: white; }
-        .stats-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-        }
-        .stats-table th {
-            text-align: left;
-            font-weight: normal;
-            color: #555;
-            padding: 8px 10px;
-            border-bottom: 2px solid black;
-            cursor: pointer;
-            white-space: nowrap;
-            user-select: none;
-        }
-        .stats-table td { padding: 6px 10px; border-bottom: 1px solid #eee; white-space: nowrap; }
-        .stats-table .num { text-align: right; font-variant-numeric: tabular-nums; }
-        .stats-table tbody tr { cursor: pointer; }
-        .stats-table-static th, .stats-table-static tbody tr { cursor: default; }
-        .stats-table-static tbody tr:hover, html.dark .stats-table-static tbody tr:hover { background: none; }
-        .stats-table tbody tr:hover { background: #f5f5f5; }
-        .stats-table .stats-song { white-space: normal; min-width: 160px; }
-        .stats-note { font-family: Monaco, 'JetBrains Mono', monospace; font-size: 11px; color: #888; margin: 10px 0 0 0; }
-        .stats-credit { margin-top: 18px; }
-        .stats-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 18px; }
-        .stats-tile { border: 2px solid black; background: white; padding: 10px 14px; font-family: Monaco, 'JetBrains Mono', monospace; }
-        .stats-tile-value { font-size: 18px; font-weight: bold; }
-        .stats-tile-label { font-size: 11px; color: #555; }
-        .stats-chart-title { font-family: Monaco, 'JetBrains Mono', monospace; font-size: 12px; margin-bottom: 6px; }
-        .stats-chart { border: 2px solid black; background: white; margin-bottom: 18px; }
-        .stats-chart svg { display: block; width: 100%; height: auto; }
-        .stats-grid line { stroke: #eee; }
-        .stats-axis text { fill: #666; font-family: Monaco, 'JetBrains Mono', monospace; font-size: 10px; }
-        .stats-axis .domain, .stats-axis line { stroke: #ccc; }
-        .stats-dot { fill: #0066cc; stroke: white; stroke-width: 2px; }
-        .stats-dot.active { stroke: black; }
-        .stats-tooltip strong { font-size: 13px; }
-        .stats-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
-        .stats-list-title { font-family: Monaco, 'JetBrains Mono', monospace; font-size: 12px; font-weight: bold; margin-bottom: 4px; }
-        .stats-perfs { list-style: none; padding: 0; margin: 0; font-family: Monaco, 'JetBrains Mono', monospace; font-size: 12px; }
-        .stats-perfs li { padding: 4px 0; border-bottom: 1px solid #eee; display: flex; gap: 10px; cursor: pointer; }
-        .stats-perfs li:hover, .stats-perfs li:focus-visible { background: #f5f5f5; outline: none; }
-        html.dark .stats-perfs li:hover, html.dark .stats-perfs li:focus-visible { background: #1e2a38; }
-        .stats-tooltip-hint { font-size: 10px; color: #888; margin-top: 4px; }
-        .stats-perf-venue { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .stats-perf-date { white-space: nowrap; }
-        .stats-perf-len { font-weight: bold; min-width: 52px; font-variant-numeric: tabular-nums; }
-        .no-results {
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 14px;
-            color: #555;
-            margin: 16px 0;
-        }
-        h2 {
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 18px;
-            margin: 28px 0 8px 0;
-        }
-        .search-box {
-            width: 100%;
-            max-width: 400px;
-            padding: 7px 12px;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 13px;
-            border: 2px solid black;
-            background: white;
-            margin-bottom: 10px;
-            box-sizing: border-box;
-        }
-        .search-box:focus { outline: none; background: #f5f5ff; }
-        .opt-tabs { display: inline-flex; }
-        .opt-tab {
-            padding: 4px 12px;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-            background: white;
-            border: 2px solid black;
-            cursor: pointer;
-            margin-right: -2px;
-            color: #555;
-            transition: all 0.1s;
-            user-select: none;
-        }
-        .opt-tab.active { background: black; color: white; position: relative; z-index: 1; }
-        .opt-tab:hover:not(.active) { background: #eee; color: black; }
-        .year-slider-track {
-            position: relative;
-            width: 260px;
-            height: 20px;
-        }
-        .year-range {
-            position: absolute;
-            left: 0;
-            width: 100%;
-            pointer-events: none;
-            appearance: none;
-            -webkit-appearance: none;
-            background: transparent;
-            height: 4px;
-            top: 8px;
-            outline: none;
-        }
-        .year-range::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 14px;
-            height: 14px;
-            background: black;
-            border: 2px solid black;
-            cursor: pointer;
-            pointer-events: all;
-            border-radius: 0;
-        }
-        .year-range::-moz-range-thumb {
-            width: 14px;
-            height: 14px;
-            background: black;
-            border: 2px solid black;
-            cursor: pointer;
-            pointer-events: all;
-            border-radius: 0;
-        }
-        .year-range::-webkit-slider-runnable-track { background: transparent; height: 4px; }
-        .year-range::-moz-range-track { background: transparent; height: 4px; }
-        .year-slider-bg { position: absolute; left: 0; right: 0; height: 4px; top: 8px; background: #a8c4d0; pointer-events: none; }
-        /* the chosen range, between the two thumbs (positioned by updateYearLabel) */
-        .year-slider-fill { position: absolute; left: 7px; right: 7px; height: 4px; top: 8px; background: black; pointer-events: none; }
-        .year-range::-webkit-slider-thumb { margin-top: -5px; }   /* centre the thumb on the 4px track */
-        html.dark .year-slider-bg { background: #3a6070; }
-        html.dark .year-slider-fill { background: #eaf2f5; }
-        html.dark .year-range::-webkit-slider-thumb { background: white; border-color: white; }
-        html.dark .year-range::-moz-range-thumb { background: white; border-color: white; }
-        /* "opener" / "closer" toggles inside a selected-song chip */
-        .pos-btn {
-            display: inline-block;
-            font-size: 11px;
-            padding: 0 6px;
-            margin-left: 6px;
-            cursor: pointer;
-            background: transparent;
-            border: 1px solid rgba(255,255,255,0.75);
-            color: white;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            vertical-align: middle;
-            line-height: 1.5;
-            user-select: none;
-        }
-        .pos-btn:hover { background: rgba(255,255,255,0.2); }
-        .pos-btn.pos-active { background: #ffe066; color: black; border-color: #ffe066; }
-        .opts-row {
-            margin: 10px 0 4px 0;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 13px;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 16px;
-            align-items: center;
-        }
-        .opts-row label { cursor: pointer; }
-        .help-icon {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 15px;
-            height: 15px;
-            border: 1.5px solid #888;
-            border-radius: 50%;
-            font-size: 10px;
-            color: #888;
-            cursor: default;
-            position: relative;
-            vertical-align: middle;
-            margin-left: 6px;
-            user-select: none;
-        }
-        .help-icon .help-tooltip {
-            display: none;
-            position: absolute;
-            left: 22px;
-            top: 50%;
-            transform: translateY(-50%);
-            background: #111;
-            color: #eee;
-            font-size: 11px;
-            padding: 6px 10px;
-            border-radius: 4px;
-            white-space: normal;
-            width: 220px;
-            z-index: 100;
-            line-height: 1.5;
-        }
-        .help-icon:hover .help-tooltip,
-        .help-icon:focus .help-tooltip {
-            display: block;
-        }
-
-        /* discover tab */
-        .show-search-wrap { position: relative; margin-bottom: 8px; }
-        .show-search-box {
-            width: 100%;
-            max-width: 560px;
-            padding: 7px 12px;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 13px;
-            border: 2px solid black;
-            background: white;
-            box-sizing: border-box;
-        }
-        .show-search-box:focus { outline: none; background: #f5f5ff; }
-        .show-dropdown {
-            position: absolute;
-            top: 100%;
-            left: 0;
-            width: 560px;
-            max-height: 240px;
-            overflow-y: auto;
-            border: 2px solid black;
-            border-top: none;
-            background: white;
-            z-index: 10;
-            display: none;
-        }
-        .show-dropdown-item {
-            padding: 6px 12px;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-            cursor: pointer;
-        }
-        .show-dropdown-item:hover { background: #eee; }
-        .show-dropdown-item.selected-show { background: black; color: white; }
-        .seed-list {
-            margin: 10px 0;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-        }
-        .seed-tag {
-            display: inline-flex;
-            align-items: center;
-            background: black;
-            color: white;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-            padding: 3px 10px;
-            gap: 8px;
-        }
-        .seed-tag .remove {
-            cursor: pointer;
-            font-size: 14px;
-            line-height: 1;
-            opacity: 0.7;
-        }
-        .seed-tag .remove:hover { opacity: 1; }
-        .listened-section {
-            margin-top: 20px;
-            padding-top: 16px;
-            border-top: 2px solid #ccc;
-        }
-        .upload-btn {
-            display: inline-block;
-            padding: 8px 18px;
-            background: white;
-            color: black;
-            border: 2px solid black;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 13px;
-            cursor: pointer;
-            transition: all 0.15s;
-        }
-        .upload-btn:hover { background: #eee; }
-        .listened-count {
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 13px;
-            color: #555;
-            margin-left: 12px;
-        }
-        .download-btn {
-            display: inline-block;
-            padding: 8px 18px;
-            background: white;
-            color: black;
-            border: 2px solid black;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 13px;
-            cursor: pointer;
-            margin-left: 8px;
-            transition: all 0.15s;
-            text-decoration: none;
-        }
-        .download-btn:hover { background: #eee; }
-
-        /* graph view */
-        #discoverGraph {
-            width: 100%;
-            height: 600px;
-            border: 2px solid black;
-            background: #fafafa;
-            overflow: hidden;
-            margin-top: 16px;
-        }
-        #discoverGraph svg { display: block; }
-        .graph-tooltip {
-            position: absolute;
-            background: white;
-            border: 2px solid black;
-            padding: 8px 12px;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-            pointer-events: none;
-            z-index: 100;
-            max-width: 280px;
-        }
-
-        /* picks tab */
-        #picksContainer li[draggable] { transition: opacity 0.15s; }
-        #picksContainer li[draggable]:active { cursor: grabbing; }
-
-        /* eras tab */
-        .era-block {
-            border: 2px solid black;
-            background: white;
-            margin-bottom: 12px;
-        }
-        .era-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: baseline;
-            padding: 14px 18px;
-            cursor: pointer;
-            user-select: none;
-        }
-        .era-header:hover { background: #f5f5f5; }
-        .era-title {
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 16px;
-            font-weight: bold;
-        }
-        .era-subtitle {
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-            color: #555;
-            margin-top: 4px;
-        }
-        .era-meta {
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-            color: #555;
-            text-align: right;
-        }
-        .era-toggle {
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 16px;
-            margin-left: 12px;
-        }
-        .era-body {
-            display: none;
-            border-top: 2px solid black;
-            padding: 14px 18px;
-        }
-        .era-body.open { display: block; }
-        .user-year-group { border: 2px solid black; background: white; margin-bottom: 10px; }
-        .user-year-group.complete { border-color: #efbf04; }
-        .user-year-header { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 14px; cursor: pointer; user-select: none; }
-        .user-year-header:hover { background: #f5f5f5; }
-        .user-year-label { font-family: Monaco, 'JetBrains Mono', monospace; font-size: 14px; font-weight: bold; }
-        .user-year-meta { font-family: Monaco, 'JetBrains Mono', monospace; font-size: 12px; color: #555; display: flex; align-items: baseline; gap: 10px; }
-        .user-year-body { display: none; border-top: 2px solid black; padding: 10px 14px; }
-        .user-year-body.open { display: block; }
-        .era-songs {
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-            color: #333;
-            margin-bottom: 14px;
-            line-height: 1.8;
-        }
-        .era-songs .sig-song {
-            display: inline-block;
-            background: #ffe066;
-            padding: 1px 6px;
-            margin: 2px 3px 2px 0;
-        }
-        .era-shows { margin-top: 8px; }
-        .toggle-switch { position: relative; display: inline-block; width: 36px; height: 20px; }
-        .toggle-switch input { opacity: 0; width: 0; height: 0; }
-        .toggle-slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background: #ccc; border: 2px solid #999; transition: 0.2s; }
-        .toggle-slider:before { position: absolute; content: ""; height: 12px; width: 12px; left: 2px; bottom: 2px; background: white; transition: 0.2s; }
-        .toggle-switch input:checked + .toggle-slider { background: black; border-color: black; }
-        .toggle-switch input:checked + .toggle-slider:before { transform: translateX(16px); }
-        .era-show-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: baseline;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-            padding: 5px 0;
-            border-bottom: 1px solid #eee;
-            gap: 12px;
-        }
-        .era-show-date { font-weight: bold; white-space: nowrap; }
-        .era-show-venue { color: #555; flex: 1; }
-        .era-show-venue .era-show-length { margin-left: 10px; font-size: 11px; }
-        .era-show-recs { white-space: nowrap; }
-        .era-show-recs a { color: #0066cc; text-decoration: none; border-bottom: 1px solid #0066cc; margin-left: 6px; }
-        .era-show-recs a:hover { color: #004499; }
-        /* the show's best recording (best-recordings.json), highlighted the same way on every tab */
-        a.best-rec, .recordings a.best-rec, .era-show-recs a.best-rec, .rec-lineage-row a.best-rec {
-            background: #fff3a0; color: #004499; border-radius: 2px; padding: 0 3px; border-bottom: none;
-        }
-        .recordings a.best-rec { margin-left: -3px; margin-right: 7px; }
-        /* show notes (save themselves, see note-autosave.js) */
-        .note-wrap { margin-top: 8px; padding-top: 6px; border-top: 1px solid #eee; }
-        .note-wrap-first { margin-top: 0; padding-top: 0; border-top: none; }
-        .note-label { font-family: Monaco, 'JetBrains Mono', monospace; font-size: 10px; margin-bottom: 3px; }
-        .note-status { margin-left: 6px; }
-        .note-status-saved { color: #080; }
-        .note-status-error { color: #c00; }
-        .note-retry { background: none; border: none; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
-        .note-input {
-            display: block; width: 100%; box-sizing: border-box; border: none; padding: 2px 0;
-            font-family: Monaco, 'JetBrains Mono', monospace; font-size: 11px; line-height: 1.6;
-            color: inherit; background: transparent; resize: none; overflow: hidden;
-        }
-        .note-input:focus { outline: none; background: rgba(0,0,0,0.03); }
-        html.dark .note-wrap { border-top-color: #2c3e50; }
-        html.dark .note-status-saved { color: #6adb6a; }
-        html.dark .note-status-error { color: #ff6b6b; }
-        html.dark .note-input:focus { background: rgba(255,255,255,0.04); }
-        .rec-lineage-list { font-family: Monaco, 'JetBrains Mono', monospace; font-size: 12px; padding: 4px 0 2px 0; border-bottom: 1px solid #eee; }
-        .rec-lineage-row { display: flex; align-items: baseline; gap: 12px; padding: 3px 0; border-top: 1px solid #eee; }
-        .rec-lineage-row:first-child { border-top: none; }
-        .rec-lineage-row a { color: #0066cc; text-decoration: none; border-bottom: 1px solid #0066cc; white-space: nowrap; }
-        .rec-lineage-row a:hover { color: #004499; }
-        .rec-lineage-row a.best-rec { margin-left: -3px; }
-        .rec-lineage { font-size: 11px; color: #555; }
-        /* taper credits */
-        a.taper-link { color: inherit; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-        a.taper-link:hover { text-decoration-style: solid; }
-        .recordings a.taper-link { display: inline; margin: 0; border-bottom: none; color: inherit; }
-        .recordings .rec-credit { color: #888; font-size: 11px; margin: 0 14px 0 -5px; }
-        .rec-lineage-row a.taper-link { color: inherit; border-bottom: none; white-space: normal; }
-        .rec-credits { margin-top: 6px; color: #555; }
-        html.dark .rec-credits { color: inherit; }
-        html.dark .rec-credits a:not(.taper-link) { color: #6aadff; border-bottom-color: #6aadff; }
-        .rec-credits a:not(.taper-link) { color: #0066cc; text-decoration: none; border-bottom: 1px solid #0066cc; }
-        .rip-tag { font-size: 9px; font-weight: normal; color: #888; margin-left: 4px; letter-spacing: 0.5px; vertical-align: 1px; }
-        .era-title .rip-tag { font-size: 10px; margin-left: 8px; vertical-align: 2px; }
-        html.dark .rip-tag { color: #b8ccd6; }
-        .user-taper-tag { font-size: 12px; font-weight: normal; color: #555; margin-left: 12px; }
-        html.dark .user-taper-tag { color: #b8ccd6; }
-        #tapersContainer .era-body { font-family: Monaco, 'JetBrains Mono', monospace; font-size: 12px; }
-        .taper-rec-setlist { margin-top: 6px; padding-top: 4px; border-top: 1px solid #eee; }
-        html.dark .taper-rec-setlist { border-top-color: #2c3e50; }
-        .taper-sub { margin: 4px 0 10px 0; font-size: 12px; }
-        .era-show-toggle { cursor: pointer; color: #999; font-size: 14px; padding: 0 4px; user-select: none; }
-        .era-show-toggle:hover { color: black; }
-        .era-show-setlist {
-            display: none;
-            padding: 6px 0 4px 0;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 11px;
-            color: #444;
-            line-height: 1.9;
-            border-bottom: 1px solid #eee;
-        }
-        .era-show-setlist.open { display: block; }
-        @keyframes era-flash { from { background: #fff3a0; } to { background: transparent; } }
-        .era-show-row.flash { animation: era-flash 2.5s ease-out; }
-        html.dark .era-show-row.flash { animation-name: era-flash-dark; }
-        @keyframes era-flash-dark { from { background: #2c4a6b; } to { background: transparent; } }
-        .era-filter {
-            margin-bottom: 10px;
-        }
-        .era-filter input {
-            padding: 5px 10px;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-            border: 2px solid black;
-            background: white;
-            width: 100%;
-            max-width: 300px;
-            box-sizing: border-box;
-        }
-        .era-filter input:focus { outline: none; background: #f5f5ff; }
-        .album-btn {
-            display: inline-block;
-            padding: 4px 12px;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-            background: white;
-            border: 2px solid black;
-            cursor: pointer;
-            transition: all 0.1s;
-            white-space: nowrap;
-        }
-        .album-btn:hover { background: #eee; }
-        .album-btn-active { background: #333; color: #fff; border-color: #333; }
-        .album-btn-active:hover { background: #444; }
-        .album-section { margin-bottom: 4px; }
-        .album-section-label {
-            display: inline-block;
-            padding: 4px 12px;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-            border: 2px solid #aaa;
-            color: #aaa;
-        }
-        .versions-album-header {
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-            font-weight: bold;
-            padding: 4px 0;
-            margin-bottom: 2px;
-        }
-
-        /* Auth header button */
-        header { position: relative; }
-        .header-auth {
-            position: absolute;
-            right: 0;
-            top: 50%;
-            transform: translateY(-50%);
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        /* Auth modal */
-        .auth-overlay {
-            display: none;
-            position: fixed;
-            inset: 0;
-            background: rgba(0,0,0,0.55);
-            z-index: 1000;
-            align-items: center;
-            justify-content: center;
-        }
-        .auth-overlay.open { display: flex; }
-        .auth-modal {
-            background: white;
-            border: 2px solid black;
-            padding: 24px 28px;
-            width: 100%;
-            max-width: 360px;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            position: relative;
-            box-sizing: border-box;
-        }
-        .auth-modal h3 { margin: 0 0 16px 0; font-size: 15px; font-family: Monaco, 'JetBrains Mono', monospace; }
-        .auth-field-label { font-size: 11px; color: #555; margin-bottom: 4px; display: block; }
-        .auth-modal input[type=text],
-        .auth-modal input[type=email],
-        .auth-modal input[type=password] {
-            width: 100%;
-            box-sizing: border-box;
-            padding: 7px 10px;
-            border: 2px solid black;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 13px;
-            margin-bottom: 12px;
-            background: white;
-            display: block;
-        }
-        .auth-modal input:focus { outline: none; background: #f5f5ff; }
-        .auth-submit {
-            width: 100%;
-            padding: 9px;
-            background: black;
-            color: white;
-            border: 2px solid black;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 13px;
-            cursor: pointer;
-            margin-top: 4px;
-        }
-        .auth-submit:hover { background: #333; }
-        .auth-toggle-row { margin-top: 12px; font-size: 11px; color: #555; text-align: center; }
-        .auth-toggle-row a { color: black; cursor: pointer; text-decoration: underline; }
-        .auth-error-msg { color: #c00; font-size: 11px; margin-bottom: 10px; display: none; }
-        .auth-email-warning {
-            color: #7a5800;
-            font-size: 11px;
-            background: #fffbe6;
-            border: 1px solid #e0c000;
-            padding: 6px 8px;
-            margin-bottom: 10px;
-            display: none;
-            line-height: 1.5;
-        }
-        .auth-close-btn {
-            position: absolute;
-            top: 10px;
-            right: 14px;
-            cursor: pointer;
-            font-size: 20px;
-            color: #888;
-            line-height: 1;
-            background: none;
-            border: none;
-            padding: 0;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-        }
-        .auth-close-btn:hover { color: black; }
-
-        /* Versions tab */
-        .version-card {
-            border: 2px solid black;
-            background: white;
-            padding: 12px 16px;
-            margin-bottom: 8px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 12px;
-        }
-        .version-card-info { flex: 1; min-width: 0; }
-        .version-card-date { font-family: Monaco, 'JetBrains Mono', monospace; font-size: 14px; font-weight: bold; }
-        .version-card-venue { font-family: Monaco, 'JetBrains Mono', monospace; font-size: 12px; color: #555; margin-left: 8px; }
-        .version-card-rec { font-family: Monaco, 'JetBrains Mono', monospace; font-size: 11px; margin-top: 4px; color: #555; }
-        .version-card-rec a { color: #0066cc; text-decoration: none; border-bottom: 1px solid #0066cc; margin-left: 4px; }
-        .version-card-rec a:hover { color: #004499; }
-        .version-card-submitter { font-family: Monaco, 'JetBrains Mono', monospace; font-size: 11px; margin-top: 4px; color: #999; }
-        .vote-area { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 40px; }
-        .vote-btn {
-            background: white;
-            border: 2px solid black;
-            width: 32px;
-            height: 32px;
-            font-size: 14px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.1s;
-            padding: 0;
-        }
-        .vote-btn:hover:not(.voted) { background: #eee; }
-        .vote-btn.voted { background: black; color: white; }
-        .vote-count { font-family: Monaco, 'JetBrains Mono', monospace; font-size: 11px; color: #555; min-height: 14px; }
-        .versions-breadcrumb { font-family: Monaco, 'JetBrains Mono', monospace; font-size: 13px; margin-bottom: 14px; }
-        .versions-breadcrumb a { color: black; cursor: pointer; text-decoration: underline; }
-        .versions-submit-note { font-family: Monaco, 'JetBrains Mono', monospace; font-size: 11px; color: #888; margin-bottom: 10px; background: #f5f5f5; border: 1px solid #ddd; padding: 6px 10px; }
-
-        /* Comments */
-        .version-block { margin-bottom: 16px; }
-        .comments-section { border-top: 1px solid #ddd; padding: 10px 16px 12px; background: #fafafa; }
-        .comment-row { font-family: Monaco, 'JetBrains Mono', monospace; font-size: 11px; margin-bottom: 6px; line-height: 1.5; }
-        .comment-author { font-weight: bold; color: #222; }
-        .comment-body { color: #333; margin-left: 6px; }
-        .comment-time { color: #aaa; margin-left: 6px; }
-        .comment-delete { color: #aaa; cursor: pointer; margin-left: 6px; font-size: 10px; }
-        .comment-delete:hover { color: #c00; }
-        .comment-input-row { display: flex; gap: 8px; margin-top: 8px; }
-        .comment-input-row textarea { flex: 1; font-family: Monaco, 'JetBrains Mono', monospace; font-size: 12px; border: 1px solid #ccc; padding: 6px 8px; resize: none; height: 48px; }
-        .comment-input-row button { font-family: Monaco, 'JetBrains Mono', monospace; font-size: 12px; border: 2px solid black; background: white; padding: 4px 14px; cursor: pointer; white-space: nowrap; }
-        .comment-input-row button:hover { background: #eee; }
-        .comment-login-prompt { font-family: Monaco, 'JetBrains Mono', monospace; font-size: 11px; color: #888; margin: 8px 0 0 0; }
-
-        /* Add favourite */
-        .add-favourite-btn { font-family: Monaco, 'JetBrains Mono', monospace; font-size: 13px; border: 2px solid black; background: white; padding: 8px 18px; cursor: pointer; margin-top: 20px; display: inline-block; }
-        .add-favourite-btn:hover { background: #eee; }
-        .add-favourite-form { margin-top: 12px; padding: 16px; border: 2px solid #eee; display: none; }
-        .add-favourite-form.open { display: block; }
-
-        @media (max-width: 640px) {
-            header { flex-wrap: wrap; gap: 6px; align-items: flex-start; }
-            h1 { font-size: 22px; }
-            .header-auth { position: static; transform: none; }
-            .tab-btn { padding: 8px 14px; font-size: 13px; white-space: nowrap; }
-            .subtabs { gap: 0 16px; padding: 0 12px; }
-            .subtab-btn { font-size: 12px; white-space: nowrap; }
-            .show-dropdown { width: 100%; }
-            #discoverGraph { height: 360px; }
-            .version-card { flex-direction: column; align-items: flex-start; }
-            .vote-area { flex-direction: row; gap: 8px; }
-            .auth-modal { padding: 20px 16px; }
-            .comment-input-row { flex-direction: column; }
-            .comment-input-row button { width: 100%; }
-            .add-favourite-form { padding: 12px; }
-            .header-btn { padding: 6px 12px; }
-        }
-        .track-btn {
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 11px;
-            padding: 2px 8px;
-            border: 1px solid #000;
-            background: #fff;
-            cursor: pointer;
-            white-space: nowrap;
-        }
-        .track-btn.active {
-            background: #000;
-            color: #fff;
-        }
-        .track-row {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 6px 0;
-            border-bottom: 1px solid #eee;
-            flex-wrap: wrap;
-        }
-        .track-row:last-child { border-bottom: none; }
-        .track-btns { display: flex; gap: 6px; margin-left: auto; }
-
-        .muted { color: #999; }
-        .dim { color: #aaa; }
-        .error { color: #c00; }
-        .success { color: #080; }
-        .disabled-label { color: #999; }
-        .secondary-btn { background: white; color: black; }
-
-
-        .pred-venue {
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 11px;
-            color: #56606a;
-            margin-top: 2px;
-        }
-        .pred-market {
-            border-top: 1px solid #eee;
-            padding: 10px 12px 12px;
-        }
-        .pred-market:first-child { border-top: none; }
-        .pred-market-head {
-            display: flex;
-            align-items: baseline;
-            gap: 8px;
-            flex-wrap: wrap;
-            margin-bottom: 8px;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-        }
-        .pred-kind {
-            font-size: 10px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            border: 1px solid #bbb;
-            padding: 1px 5px;
-            color: #56606a;
-        }
-        .pred-title { font-weight: bold; }
-        .pred-total { margin-left: auto; color: #5c6870; font-size: 11px; }
-        .pred-resolved { color: #080; font-size: 11px; }
-        .pred-row {
-            position: relative;
-            border: 1px solid #dfe6ea;
-            margin-bottom: 3px;
-            overflow: hidden;
-        }
-        .pred-bar {
-            position: absolute;
-            left: 0; top: 0; bottom: 0;
-            background: #cfe0ea;
-            pointer-events: none;
-        }
-        .pred-row-inner {
-            position: relative;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 5px 8px;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-        }
-        .pred-outcome { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .pred-pct  { flex: 0 0 46px; text-align: right; font-weight: bold; }
-        .pred-mult { flex: 0 0 52px; text-align: right; color: #4a5560; }
-        .pred-pool { flex: 0 0 56px; text-align: right; color: #5c6870; font-size: 11px; }
-        .pred-mine { flex: 0 0 112px; white-space: nowrap; text-align: right; color: #080; font-size: 11px; }
-        .pred-won { border-color: #080; }
-        .pred-bet-btn {
-            flex: 0 0 auto;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 11px;
-            padding: 2px 8px;
-            cursor: pointer;
-        }
-        .pred-group { border-top: 1px solid #eee; }
-        .pred-group:first-child { border-top: none; }
-        .pred-group-head {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            padding: 8px 12px;
-            cursor: pointer;
-            user-select: none;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-        }
-        .pred-group-head:hover { background: #f5f5f5; }
-        .pred-group-toggle { width: 10px; color: #888; }
-        .pred-group-label { font-weight: bold; }
-        .pred-group-meta { margin-left: auto; color: #5c6870; font-size: 11px; }
-        .pred-group-body { display: none; }
-        .pred-group-body.open { display: block; }
-        .pred-group-body .pred-market { border-top: 1px solid #f4f4f4; }
-
-        html.dark .pred-group { border-top-color: #2c3e50; }
-        html.dark .pred-group-head:hover { background: #253545; }
-        html.dark .pred-group-toggle { color: #a8bcc8; }
-        html.dark .pred-group-meta { color: #8fa6b4; }
-        html.dark .pred-group-body .pred-market { border-top-color: #24303f; }
-
-        .pred-bets-table td { white-space: nowrap; }
-        .pred-bets-table td:nth-child(2), .pred-bets-table th:nth-child(2),
-        .pred-bets-table td:nth-child(3), .pred-bets-table th:nth-child(3) { text-align: left; }
-        .pred-bets-table td:last-child, .pred-bets-table th:last-child { text-align: left; }
-        .pred-bet-state {
-            font-size: 10px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            color: #5c6870;
-        }
-        .pred-bets-total td {
-            border-top: 2px solid #ddd;
-            border-bottom: none;
-            color: #777;
-            font-weight: bold;
-        }
-        .pred-bets-total:hover td { background: transparent; }
-        .pred-won-row td { color: #080; }
-        .pred-won-row .pred-bet-state { color: #080; }
-        .pred-lost-row td { color: #aaa; }
-        .pred-lost-row td:nth-child(2), .pred-lost-row td:nth-child(3) { text-decoration: line-through; }
-
-        /* the pick stays readable on a lost bet; the market's strikethrough says enough */
-        .pred-bets-table td:first-child, .pred-bets-table th:first-child { text-align: left; }
-        .pred-bets-table td:nth-child(2), .pred-bets-table th:nth-child(2),
-        .pred-bets-table td:nth-child(3), .pred-bets-table th:nth-child(3) { text-align: right; }
-        .pred-lost-row td:nth-child(2), .pred-lost-row td:nth-child(3) { text-decoration: none; }
-        .pred-lost-row td:first-child { text-decoration: line-through; }
-        /* long picks and venues wrap instead of pushing the table past the panel */
-        .pred-bets-table th, .pred-bets-table td { padding-left: 8px; padding-right: 8px; }
-        .pred-bets-table td:first-child, .pred-bets-table td:nth-child(2) { white-space: normal; }
-        .pred-bets-table td:nth-child(2) { max-width: 220px; }
-        .pred-day-head td:first-child { line-height: 1.5; }
-        .pred-bets-table .pred-pl { font-weight: bold; }
-        .pred-pos, .pred-lost-row td.pred-pos { color: #080; }
-        .pred-neg, .pred-lost-row td.pred-neg { color: #c0392b; }
-        .pred-bets-table .pred-muted { color: #8a949c; font-weight: normal; }
-        .pred-best { color: #c8961a; }
-        .pred-day-head td {
-            background: #f3f6f8;
-            border-top: 2px solid #ddd;
-            font-size: 11px;
-        }
-        .pred-day-head:hover td { background: #f3f6f8; }
-        .pred-day-date { font-weight: bold; }
-        .pred-day-venue { color: #5c6870; margin-left: 10px; }
-        .pred-bets-table .pred-day-count { color: #5c6870; text-align: right; }
-        .pred-stats {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 10px;
-            margin: 4px 0 16px;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-        }
-        .pred-stat { border: 1px solid #ddd; padding: 10px 12px; min-width: 0; }
-        .pred-stat-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: #5c6870; }
-        .pred-stat-value { font-size: 20px; font-weight: bold; margin: 4px 0 2px; }
-        .pred-stat-label { display: flex; justify-content: space-between; gap: 8px; }
-        .pred-stat-aside { text-transform: none; letter-spacing: 0; font-weight: bold; }
-        .pred-stat-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .pred-stat-value-small {
-            font-size: 13px; line-height: 1.35; white-space: normal;
-            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-        }
-
-        html.dark .pred-pos, html.dark .pred-lost-row td.pred-pos { color: #6adb6a; }
-        html.dark .pred-neg, html.dark .pred-lost-row td.pred-neg { color: #ff6b6b; }
-        html.dark .pred-bets-table .pred-muted { color: #7d8f9c; }
-        html.dark .pred-day-head td, html.dark .pred-day-head:hover td { background: #16202c; border-top-color: #2c3e50; }
-        html.dark .pred-day-venue, html.dark .pred-bets-table .pred-day-count { color: #8fa6b4; }
-        html.dark .pred-stat { border-color: #2c3e50; background: #16202c; }
-        html.dark .pred-stat-label, html.dark .pred-stat-sub { color: #8fa6b4; }
-
-        html.dark .pred-bets-table .pred-bet-state { color: #8fa6b4; }
-        html.dark .pred-bets-total td { border-top-color: #2c3e50; color: #a8bcc8; }
-        html.dark .pred-won-row td { color: #6adb6a; }
-        html.dark .pred-lost-row td { color: #7d8f9c; }
-
-        /* separates the betting board above from the summary cards below */
-        .pred-section-break {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            margin: 30px 0 14px;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 10px;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            color: #56606a;
-        }
-        .pred-section-break:before, .pred-section-break:after {
-            content: '';
-            flex: 1;
-            border-top: 2px solid #ddd;
-        }
-        html.dark .pred-section-break { color: #a8bcc8; }
-        html.dark .pred-section-break:before, html.dark .pred-section-break:after {
-            border-top-color: #2c3e50;
-        }
-
-        .pred-user-select {
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-            padding: 3px 6px;
-            border: 1px solid #bbb;
-            background: white;
-            color: inherit;
-            cursor: pointer;
-            max-width: 180px;
-        }
-        html.dark .pred-user-select {
-            background: #16202c;
-            border-color: #2c3e50;
-            color: #eaf2f5;
-        }
-        .pred-leader-name { cursor: pointer; text-decoration: underline; }
-
-        /* settled shows, nested inside the "former predictions" card */
-        .pred-former-show { border-width: 1px; }
-        .pred-former-show:last-child { margin-bottom: 0; }
-        .pred-results {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px 24px;
-            margin-bottom: 14px;
-            padding-bottom: 12px;
-            border-bottom: 1px solid #eee;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-        }
-        .pred-results-label { font-weight: bold; margin-bottom: 4px; }
-        .pred-result-row { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
-        .pred-result-up { color: #080; }
-        .pred-result-down { color: #c00; }
-        @media (max-width: 640px) {
-            .pred-results { grid-template-columns: 1fr; }
-        }
-        html.dark .pred-results { border-bottom-color: #2c3e50; }
-        html.dark .pred-result-up { color: #6adb6a; }
-        html.dark .pred-result-down { color: #ff7b7b; }
-
-        .pred-dialog {
-            display: none;
-            position: fixed;
-            inset: 0;
-            background: rgba(0,0,0,0.45);
-            align-items: center;
-            justify-content: center;
-            z-index: 1000;
-        }
-        .pred-dialog-inner {
-            background: white;
-            border: 2px solid black;
-            padding: 16px;
-            max-width: 340px;
-            width: calc(100% - 32px);
-            font-family: Monaco, 'JetBrains Mono', monospace;
-        }
-        .pred-dialog-title { font-size: 14px; font-weight: bold; margin-bottom: 4px; }
-        .pred-dialog-sub { font-size: 12px; color: #666; margin-bottom: 10px; }
-        .pred-dialog-cap { font-size: 11px; color: #a60; margin-bottom: 8px; }
-        .pred-dialog-held { font-size: 11px; color: #080; margin-bottom: 8px; }
-        .pred-dialog-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-        .pred-dialog-row input {
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 13px;
-            padding: 4px 6px;
-            width: 110px;
-        }
-        .pred-dialog-error { font-size: 11px; color: #c00; min-height: 14px; margin-bottom: 6px; }
-        .pred-dialog-btns { display: flex; gap: 8px; justify-content: flex-end; }
-        .pred-dialog-btns button {
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-            padding: 4px 10px;
-            cursor: pointer;
-        }
-        .pred-dialog-note { font-size: 10px; color: #999; margin-top: 10px; line-height: 1.5; }
-        .pred-table {
-            border-collapse: collapse;
-            font-family: Monaco, 'JetBrains Mono', monospace;
-            font-size: 12px;
-            width: 100%;
-        }
-        .pred-table th, .pred-table td {
-            border-bottom: 1px solid #eee;
-            padding: 7px 10px;
-            text-align: left;
-        }
-        .pred-table tr:last-child td { border-bottom: none; }
-        .pred-table th {
-            color: #56606a;
-            font-weight: normal;
-            font-size: 10px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            border-bottom-width: 2px;
-            border-bottom-color: #ddd;
-        }
-        .pred-table tbody tr:hover td, .pred-table tr:hover td { background: #fafafa; }
-        .pred-me td { font-weight: bold; background: #f4f8fa; }
-        .pred-me:hover td { background: #eef4f7; }
-        /* numeric columns read better right-aligned */
-        .pred-table td:nth-child(n+3), .pred-table th:nth-child(n+3) { text-align: right; }
-        .pred-table td:first-child, .pred-table th:first-child { color: #999; }
-        .pred-scroll { overflow-x: auto; }
-
-        html.dark .pred-venue { color: #a8bcc8; }
-        html.dark .pred-market { border-top-color: #2c3e50; }
-        html.dark .pred-kind { border-color: #2c3e50; color: #a8bcc8; }
-        html.dark .pred-total { color: #8fa6b4; }
-        html.dark .pred-row { border-color: #2c3e50; }
-        html.dark .pred-bar { background: #24384a; }
-        html.dark .pred-mult { color: #b8ccd6; }
-        html.dark .pred-pool { color: #8fa6b4; }
-        html.dark .pred-resolved, html.dark .pred-mine { color: #6adb6a; }
-        html.dark .pred-won { border-color: #6adb6a; }
-        html.dark .pred-dialog-inner { background: #1e2a38; border-color: #2c3e50; color: #eaf2f5; }
-        html.dark .pred-dialog-sub { color: #b8ccd6; }
-        html.dark .pred-dialog-cap { color: #e0a860; }
-        html.dark .pred-dialog-held { color: #6adb6a; }
-        html.dark .pred-dialog-note { color: #8fa6b4; }
-        html.dark .pred-table th { color: #a8bcc8; border-bottom-color: #35506a; }
-        html.dark .pred-table th, html.dark .pred-table td { border-bottom-color: #2c3e50; }
-        html.dark .pred-table tr:hover td { background: #24303f; }
-        html.dark .pred-me td { background: #24384a; }
-        html.dark .pred-me:hover td { background: #2a4054; }
-        html.dark .pred-table td:first-child { color: #8fa6b4; }
-        /* the bets table leads with the market, not a dimmed date */
-        html .pred-table.pred-bets-table td:first-child { color: inherit; }
-        html .pred-table.pred-bets-table .pred-won-row td:first-child { color: #080; }
-        html .pred-table.pred-bets-table .pred-lost-row td:first-child { color: #aaa; }
-        html.dark .pred-table.pred-bets-table .pred-won-row td:first-child { color: #6adb6a; }
-        html.dark .pred-table.pred-bets-table .pred-lost-row td:first-child { color: #7d8f9c; }
-        html.dark .pred-bets-total td { border-top-color: #35506a; }
-
-        /* Dark mode */
-        html.dark .muted { color: #cfe0e8; }
-        html.dark .dim { color: #c8dce6; }
-        html.dark .error { color: #ff6b6b; }
-        html.dark .success { color: #6adb6a; }
-        html.dark .disabled-label { color: #a8bcc8; }
-        html.dark .secondary-btn { background: #1e2a38; color: #eaf2f5; }
-        html.dark .tabs, html.dark .tabnav { border-bottom-color: #3d5166; }
-        html.dark .tab-btn { border-color: #3d5166; border-bottom-color: transparent; color: #a8bcc8; }
-        html.dark .tab-btn:hover:not(.active) { background: #16202c; color: #eaf2f5; }
-        html.dark .tab-btn.active { background: #1e2a38; color: #eaf2f5; border-bottom-color: #1e2a38; }
-        html.dark .subtabs { background: #1e2a38; border-color: #3d5166; }
-        html.dark .subtab-btn { color: #a8bcc8; }
-        html.dark .subtab-btn:hover:not(.active) { color: #eaf2f5; border-bottom-color: #5a7080; }
-        html.dark .subtab-btn.active { color: #eaf2f5; border-bottom-color: #eaf2f5; }
-        html.dark .tab-btn:focus-visible, html.dark .subtab-btn:focus-visible { outline-color: #6aadff; }
-        html.dark .song-tag { border-color: #2c3e50; background: #1e2a38; color: #eaf2f5; }
-        html.dark .song-tag:hover { background: #253545; }
-        html.dark .song-tag.selected { background: #eaf2f5; color: #0e1824; }
-        html.dark .find-btn { background: #eaf2f5; color: #0e1824; border-color: #eaf2f5; }
-        html.dark .find-btn:hover { background: #0e1824; color: #eaf2f5; border-color: #eaf2f5; }
-        html.dark .clear-btn { background: #1e2a38; color: #eaf2f5; border-color: #2c3e50; }
-        html.dark .clear-btn:hover { background: #253545; }
-        html.dark .result-show { border-color: #2c3e50; background: #1e2a38; }
-        html.dark .result-show .show-venue { color: #eaf2f5; }
-        html.dark .result-show .match-count { color: #c8dce6; }
-        html.dark .result-show .setlist { color: #c8dce6; }
-        html.dark .result-show .setlist .matched { color: #0e1824; background: #c8a000; }
-        html.dark .recordings a { color: #6aadff; border-bottom-color: #6aadff; }
-        html.dark .recordings a:hover { color: #8fc4ff; border-bottom-color: #8fc4ff; }
-        html.dark .rec-label { color: #eaf2f5; }
-        html.dark .song-len,
-        html.dark .recordings .rec-len,
-        html.dark .result-show .show-length { color: #8ea7b6; }
-        html.dark .no-results { color: #eaf2f5; }
-        html.dark .search-box { border-color: #2c3e50; background: #1e2a38; color: #eaf2f5; }
-        html.dark .search-box:focus { background: #0e1824; }
-        html.dark .show-search-box { border-color: #2c3e50; background: #1e2a38; color: #eaf2f5; }
-        html.dark .show-search-box:focus { background: #0e1824; }
-        html.dark .show-dropdown { border-color: #2c3e50; background: #1e2a38; }
-        html.dark .show-dropdown-item { color: #eaf2f5; }
-        html.dark .show-dropdown-item:hover { background: #253545; }
-        html.dark .show-dropdown-item.selected-show { background: #eaf2f5; color: #0e1824; }
-        html.dark .listened-section { border-top-color: #2c3e50; }
-        html.dark .upload-btn, html.dark .download-btn { background: #1e2a38; color: #eaf2f5; border-color: #2c3e50; }
-        html.dark .upload-btn:hover, html.dark .download-btn:hover { background: #253545; }
-        html.dark .listened-count { color: #eaf2f5; }
-        html.dark #discoverGraph { border-color: #2c3e50; background: #0e1824; }
-        html.dark #discoverGraph svg text { fill: #eaf2f5; }
-        html.dark .graph-tooltip { background: #1e2a38; border-color: #2c3e50; color: #eaf2f5; }
-        html.dark .versions-breadcrumb a { color: #eaf2f5; }
-        html.dark .stats-table-wrap,
-        html.dark .stats-tile,
-        html.dark .stats-chart { border-color: #2c3e50; background: #1e2a38; }
-        html.dark .stats-table th { color: #c8dce6; border-bottom-color: #2c3e50; }
-        html.dark .stats-table td,
-        html.dark .stats-perfs li { border-bottom-color: #2c3e50; }
-        html.dark .stats-table tbody tr:hover { background: #0e1824; }
-        html.dark .stats-tile-label { color: #c8dce6; }
-        html.dark .stats-note { color: #8ea7b6; }
-        html.dark .stats-grid line { stroke: #2c3e50; }
-        html.dark .stats-axis text { fill: #8ea7b6; }
-        html.dark .stats-axis .domain, html.dark .stats-axis line { stroke: #3d5166; }
-        html.dark .stats-dot { fill: #4a8fe0; stroke: #1e2a38; }
-        html.dark .stats-dot.active { stroke: #eaf2f5; }
-        .avg-setlist-bar-track { background: #e0e0e0; }
-        html.dark .avg-setlist-bar-track { background: #2c3e50; }
-        html.dark .era-block { border-color: #2c3e50; background: #1e2a38; }
-        .picks-aggregate { background: #f9f9f9; }
-        .picks-aggregate .era-header:hover { background: #f0f0f0; }
-        html.dark .picks-aggregate { background: #151f2b; border-color: #2c3e50; }
-        html.dark .picks-aggregate .era-header:hover { background: #1a2535; }
-        html.dark .era-header:hover { background: #253545; }
-        html.dark .era-subtitle { color: #eaf2f5; }
-        html.dark .era-meta { color: #eaf2f5; }
-        html.dark .era-body { border-top-color: #2c3e50; }
-        html.dark .user-year-group { border-color: #2c3e50; background: #1e2a38; }
-        html.dark .user-year-group.complete { border-color: #efbf04; }
-        html.dark .user-year-header:hover { background: #253545; }
-        html.dark .user-year-meta { color: #eaf2f5; }
-        html.dark .user-year-body { border-top-color: #2c3e50; }
-        html.dark .era-songs { color: #c8dce6; }
-        html.dark .era-songs .sig-song { background: #5a4a00; color: #eaf2f5; }
-        html.dark .era-show-row { border-bottom-color: #2c3e50; }
-        html.dark .era-show-venue { color: #eaf2f5; }
-        html.dark .era-show-recs a { color: #6aadff; border-bottom-color: #6aadff; }
-        html.dark .era-show-recs a:hover { color: #8fc4ff; }
-        html.dark a.best-rec, html.dark .recordings a.best-rec, html.dark .era-show-recs a.best-rec, html.dark .rec-lineage-row a.best-rec { background: #7c5cbf; color: #f0e8ff; border-bottom: none; }
-        html.dark .rec-lineage-list { border-bottom-color: #2c3e50; }
-        html.dark .rec-lineage-row { border-top-color: #2c3e50; }
-        html.dark .rec-lineage-row a { color: #6aadff; border-bottom-color: #6aadff; }
-        html.dark .rec-lineage-row a:hover { color: #8fc4ff; }
-        html.dark .rec-lineage-row a.taper-link, html.dark .recordings a.taper-link { color: inherit; border-bottom: none; }
-        html.dark .rec-lineage { color: #b8ccd6; }
-        html.dark .era-show-toggle { color: #b8ccd6; }
-        html.dark .era-show-toggle:hover { color: #eaf2f5; }
-        html.dark .era-show-setlist { color: #eaf2f5; border-bottom-color: #2c3e50; }
-        html.dark .era-filter input { border-color: #2c3e50; background: #1e2a38; color: #eaf2f5; }
-        html.dark .era-filter input:focus { background: #0e1824; }
-        html.dark .album-btn { background: #1e2a38; border-color: #2c3e50; color: #eaf2f5; }
-        html.dark .album-btn:hover { background: #253545; }
-        html.dark .album-btn-active { background: #aaa; color: #0e1824; border-color: #aaa; }
-        html.dark .album-section-label { border-color: #3a4a5a; color: #4a6070; }
-        html.dark .versions-album-header { color: #eaf2f5; }
-        html.dark .opt-tab { background: #1e2a38; border-color: #2c3e50; color: #eaf2f5; }
-        html.dark .opt-tab.active { background: #eaf2f5; color: #0e1824; border-color: #eaf2f5; }
-        html.dark .opt-tab:hover:not(.active) { background: #253545; color: #eaf2f5; }
-        html.dark .pos-btn { border-color: rgba(14,24,36,0.6); color: #0e1824; }
-        html.dark .pos-btn:hover { background: rgba(14,24,36,0.12); }
-        html.dark .pos-btn.pos-active { background: #c8a000; color: #0e1824; border-color: #c8a000; }
-        html.dark .auth-modal { background: #1e2a38; border-color: #2c3e50; color: #eaf2f5; }
-        html.dark .auth-modal h3 { color: #eaf2f5; }
-        html.dark .auth-field-label { color: #eaf2f5; }
-        html.dark .auth-modal input[type=text],
-        html.dark .auth-modal input[type=email],
-        html.dark .auth-modal input[type=password] { border-color: #2c3e50; background: #0e1824; color: #eaf2f5; }
-        html.dark .auth-modal input:focus { background: #0e1824; }
-        html.dark .auth-submit { background: #eaf2f5; color: #0e1824; border-color: #eaf2f5; }
-        html.dark .auth-submit:hover { background: #ccc; }
-        html.dark .auth-toggle-row { color: #eaf2f5; }
-        html.dark .auth-toggle-row a { color: #eaf2f5; }
-        html.dark .auth-close-btn { color: #b8ccd6; }
-        html.dark .auth-close-btn:hover { color: #eaf2f5; }
-        html.dark .version-card { border-color: #2c3e50; background: #1e2a38; }
-        html.dark .version-card-venue { color: #eaf2f5; }
-        html.dark .version-card-rec { color: #eaf2f5; }
-        html.dark .version-card-rec a { color: #6aadff; border-bottom-color: #6aadff; }
-        html.dark .version-card-submitter { color: #b8ccd6; }
-        html.dark .vote-btn { background: #1e2a38; border-color: #2c3e50; color: #eaf2f5; }
-        html.dark .vote-btn:hover:not(.voted) { background: #253545; }
-        html.dark .vote-btn.voted { background: #eaf2f5; color: #0e1824; }
-        html.dark .vote-count { color: #eaf2f5; }
-        html.dark .versions-submit-note { color: #eaf2f5; background: #1e2a38; border-color: #2c3e50; }
-        html.dark .comments-section { background: #0e1824; border-top-color: #2c3e50; }
-        html.dark .comment-author { color: #eaf2f5; }
-        html.dark .comment-body { color: #c8dce6; }
-        html.dark .comment-time { color: #b8ccd6; }
-        html.dark .comment-input-row textarea { border-color: #2c3e50; background: #1e2a38; color: #eaf2f5; }
-        html.dark .comment-input-row button { border-color: #2c3e50; background: #1e2a38; color: #eaf2f5; }
-        html.dark .comment-input-row button:hover { background: #253545; }
-        html.dark .comment-login-prompt { color: #b8ccd6; }
-        html.dark .add-favourite-btn { border-color: #2c3e50; background: #1e2a38; color: #eaf2f5; }
-        html.dark .add-favourite-btn:hover { background: #253545; }
-        html.dark .add-favourite-form { border-color: #2c3e50; }
-        html.dark .track-btn { border-color: #2c3e50; background: #1e2a38; color: #eaf2f5; }
-        html.dark .track-btn.active { background: #eaf2f5; color: #0e1824; border-color: #eaf2f5; }
-        html.dark .track-row { border-bottom-color: #1e2a38; }
-        html.dark .toggle-slider { background: #2c3e50; border-color: #2c3e50; }
-        html.dark .toggle-slider:before { background: #aaa; }
-        html.dark .toggle-switch input:checked + .toggle-slider { background: #eaf2f5; border-color: #eaf2f5; }
-        html.dark .toggle-switch input:checked + .toggle-slider:before { background: #0e1824; }
-
-    </style>
+    <link rel="stylesheet" href="/style.css">
+    <script type="module" src="/dist/main.js"></script>
 </head>
 <body>
-    <header>
-        <div class="header-title">
-            <h1>gybe recording helper</h1>
-            <p class="header-subtitle">look for other supported bands <a href="bands.html">here</a></p>
-        </div>
-        <div class="header-auth" id="headerAuth">
-            <button class="header-btn" onclick="showAuthModal()">log in</button>
-            <a class="header-btn" href="https://buymeacoffee.com/ayycap" target="_blank" rel="noopener noreferrer" title="buy me a coffee">☕</a>
-            <button class="header-btn" id="themeToggle" onclick="toggleTheme()" title="toggle dark mode">◑</button>
-        </div>
-    </header>
+<header>
+    <div class="header-title">
+        <h1><a href="#song-finder">gybe recording helper</a></h1>
+        <p class="subtitle">other bands' setlists and recordings are <a href="#bands">here</a></p>
+    </div>
+    <div class="header-auth" id="headerAuth"></div>
+</header>
 
-    <!-- Auth modal -->
-    <div class="auth-overlay" id="authOverlay" onclick="closeAuthOverlay(event)">
-        <div class="auth-modal">
-            <button class="auth-close-btn" onclick="hideAuthModal()">×</button>
-            <h3 id="authModalTitle">log in</h3>
-            <div class="auth-error-msg" id="authError"></div>
-
-            <!-- Login form -->
-            <div id="authLoginForm">
-                <label class="auth-field-label">username or email</label>
-                <input type="text" id="authLoginId" placeholder="username or email" autocomplete="username">
-                <label class="auth-field-label">password</label>
-                <input type="password" id="authLoginPw" placeholder="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
-                <button class="auth-submit" onclick="doLogin()">log in</button>
-                <div class="auth-toggle-row">don't have an account? <a onclick="showSignup()">sign up</a> · <a onclick="showForgotPassword()">forgot password?</a></div>
-                <div id="forgotPasswordSection" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid #eee;">
-                    <div class="auth-field-label">enter your username or email to receive a reset link</div>
-                    <input type="text" id="forgotPasswordId" placeholder="username or email" style="margin-top:4px;">
-                    <button class="auth-submit" style="margin-top:8px;" onclick="sendPasswordReset()">send reset link</button>
-                    <div class="profile-msg" id="forgotPasswordMsg" style="margin-top:6px;font-family:Monaco,'JetBrains Mono',monospace;font-size:12px;"></div>
-                </div>
+<div class="overlay" id="authOverlay" hidden data-click="closeAuth">
+    <div class="modal">
+        <button class="close-btn" data-click="closeAuthBtn" title="close">×</button>
+        <h3 id="authTitle">log in</h3>
+        <p class="error" id="authError" hidden></p>
+        <div id="authLogin">
+            <label>username or email<input type="text" id="authLoginId" autocomplete="username"></label>
+            <label>password<input type="password" id="authLoginPw" autocomplete="current-password" data-keydown="login"></label>
+            <button class="btn wide" data-click="login">log in</button>
+            <p class="small center">don't have an account? <button class="link-btn" data-click="authMode" data-v="signup">sign up</button> · <button class="link-btn" data-click="forgot">forgot password?</button></p>
+            <div id="forgotSection" hidden>
+                <label>enter your username or email to receive a reset link<input type="text" id="forgotId"></label>
+                <button class="btn wide" data-click="sendReset">send reset link</button>
+                <p class="small" id="forgotMsg"></p>
             </div>
-
-            <!-- Sign up form -->
-            <div id="authSignupForm" style="display:none;">
-                <label class="auth-field-label">username</label>
-                <input type="text" id="authUsername" placeholder="letters, numbers, _ and - only" autocomplete="username">
-                <label class="auth-field-label">email <span class="muted">(optional)</span></label>
-                <div class="auth-email-warning" id="authEmailWarning">Without an email address you won't be able to reset your password if you forget it.</div>
-                <input type="email" id="authEmail" placeholder="email address" autocomplete="email" oninput="updateEmailWarning()">
-                <label class="auth-field-label">password</label>
-                <input type="password" id="authSignupPw" placeholder="at least 6 characters" autocomplete="new-password" onkeydown="if(event.key==='Enter')doSignup()">
-                <button class="auth-submit" onclick="doSignup()">create account</button>
-                <div class="auth-toggle-row">already have an account? <a onclick="showLogin()">log in</a></div>
-            </div>
+        </div>
+        <div id="authSignup" hidden>
+            <label>username<input type="text" id="authUsername" placeholder="letters, numbers, _ and - only" autocomplete="username"></label>
+            <label>email <span class="dim">(optional)</span><input type="email" id="authEmail" autocomplete="email" data-input="emailWarning"></label>
+            <p class="warning small" id="authEmailWarning">without an email address you won't be able to reset your password if you forget it.</p>
+            <label>password<input type="password" id="authSignupPw" placeholder="at least 6 characters" autocomplete="new-password" data-keydown="signup"></label>
+            <button class="btn wide" data-click="signup">create account</button>
+            <p class="small center">already have an account? <button class="link-btn" data-click="authMode" data-v="login">log in</button></p>
         </div>
     </div>
+</div>
 
-    <main>
-        <p>data from <a href="https://gybecc.neocities.org" target="_blank">gybecc.neocities.org</a> · <a href="https://archive.org/details/GodspeedYouBlackEmperor" target="_blank">archive.org</a>.
-        <span id="last-updated-label" style="display:none"> · <a href="/changelog/">last updated: <span id="last-updated-date"></span></a></span></p>
-        <script>if (typeof LAST_UPDATED !== 'undefined') { document.getElementById('last-updated-date').textContent = LAST_UPDATED; document.getElementById('last-updated-label').style.display = ''; }</script>
+<main>
+    <p class="intro">data from <a href="https://gybecc.neocities.org" target="_blank">gybecc.neocities.org</a> · <a href="https://archive.org/details/GodspeedYouBlackEmperor" target="_blank">archive.org</a>.
+        <span id="lastUpdatedLabel" hidden> · <a href="#changelog">last updated: <span id="lastUpdated"></span></a></span></p>
 
-        <nav class="tabnav"><div class="tabnav-inner">
+    <nav class="tabnav"><div class="tabnav-inner">
         <div class="tabs">
-            <button class="tab-btn active" data-group="explore" onclick="switchGroup('explore')">explore</button>
-            <button class="tab-btn" data-group="community" onclick="switchGroup('community')">community</button>
+            <button class="tab-btn" data-click="goGroup" data-v="explore">explore</button>
+            <button class="tab-btn" data-click="goGroup" data-v="community">community</button>
         </div>
         <div class="subtabs" role="tablist" aria-label="sections">
-            <button class="subtab-btn active" role="tab" data-tab="song-finder" onclick="switchTab('song-finder')" data-label="song finder">song finder</button>
-            <button class="subtab-btn" role="tab" data-tab="shows" onclick="switchTab('shows')" data-label="shows">shows</button>
-            <button class="subtab-btn" role="tab" data-tab="discover" onclick="switchTab('discover')" data-label="discover">discover</button>
-            <button class="subtab-btn" role="tab" data-tab="lengths" onclick="switchTab('lengths')" data-label="lengths">lengths</button>
-            <button class="subtab-btn" role="tab" data-tab="picks" onclick="switchTab('picks')" hidden data-label="picks">picks</button>
-            <button class="subtab-btn" role="tab" data-tab="best-versions" onclick="switchTab('best-versions')" hidden data-label="best versions">best versions</button>
-            <button class="subtab-btn" role="tab" data-tab="users" onclick="switchTab('users')" hidden data-label="users">users</button>
-            <button class="subtab-btn" role="tab" data-tab="tapers" onclick="switchTab('tapers')" hidden data-label="tapers">tapers</button>
-            <button class="subtab-btn" role="tab" data-tab="predictions" onclick="switchTab('predictions')" hidden data-label="predictions">predictions</button>
+            <button class="subtab-btn" role="tab" data-click="goView" data-v="song-finder" data-label="song finder">song finder</button>
+            <button class="subtab-btn" role="tab" data-click="goView" data-v="shows" data-label="shows">shows</button>
+            <button class="subtab-btn" role="tab" data-click="goView" data-v="discover" data-label="discover">discover</button>
+            <button class="subtab-btn" role="tab" data-click="goView" data-v="lengths" data-label="lengths">lengths</button>
+            <button class="subtab-btn" role="tab" data-click="goView" data-v="picks" data-label="picks" hidden>picks</button>
+            <button class="subtab-btn" role="tab" data-click="goView" data-v="best-versions" data-label="best versions" hidden>best versions</button>
+            <button class="subtab-btn" role="tab" data-click="goView" data-v="users" data-label="users" hidden>users</button>
+            <button class="subtab-btn" role="tab" data-click="goView" data-v="tapers" data-label="tapers" hidden>tapers</button>
+            <button class="subtab-btn" role="tab" data-click="goView" data-v="predictions" data-label="predictions" hidden>predictions</button>
         </div>
-        </div></nav>
-        <!-- SONG FINDER TAB -->
-        <div class="tab-panel active" id="tab-song-finder">
-            <div class="finder-intro">
-                <p>pick songs you want to hear. shows that played them appear below.</p>
-                <div class="finder-sort">
-                    <span id="sortLabelAlpha">a–z</span>
-                    <label class="toggle-switch"><input type="checkbox" id="sortToggle" onchange="toggleSongSort()"><span class="toggle-slider"></span></label>
-                    <span id="sortLabelAlbum">by album</span>
-                </div>
+    </div></nav>
+
+    <section class="view" id="view-song-finder">
+        <div class="intro-row">
+            <p>pick songs you want to hear. shows that played them appear below.</p>
+            <label class="switch-row small">a–z <span class="switch"><input type="checkbox" class="song-sort" data-change="songSort"><span></span></span> by album</label>
+        </div>
+        <input type="text" class="search-box" id="songFilter" placeholder="filter songs..." data-input="finderFilter">
+        <div id="finderSongs"></div>
+        <div class="finder-bar">
+            <div class="finder-bar-row">
+                <div class="selected-list" id="finderSelected"></div>
+                <button class="btn-secondary finder-clear" id="finderClear" data-click="finderClear" hidden>clear</button>
             </div>
-            <input type="text" class="search-box" id="songSearch" placeholder="filter songs..." oninput="filterSongs()" style="margin:0 0 6px 0;">
-            <div id="albumSections"></div>
-            <div id="alphaSongGrid"></div>
-
-            <!-- stays on screen while scrolling the results -->
-            <div class="finder-bar" id="finderBar">
-                <div class="finder-bar-row">
-                    <div class="selected-list" id="selectedList"></div>
-                    <button class="clear-btn finder-clear" id="finderClear" onclick="clearAll()" hidden>clear</button>
-                </div>
-                <details class="finder-opts" id="finderOptsPanel">
-                    <summary><span class="finder-opts-title">options</span> <span id="finderOptsSummary"></span></summary>
-                    <div class="finder-opts-box">
-                        <div class="opt-grid">
-                            <span class="opt-label">match</span>
-                            <div class="opt-control">
-                                <div class="opt-tabs">
-                                    <button class="opt-tab active" data-opt="mode" data-value="any" onclick="setOptTab(this,'mode','any')">any song</button>
-                                    <button class="opt-tab" data-opt="mode" data-value="all" onclick="setOptTab(this,'mode','all')">all songs</button>
-                                </div>
+            <details class="finder-opts">
+                <summary><b>options</b> <span class="dim" id="finderSummary"></span></summary>
+                <div class="opts-box">
+                    <div class="opt-grid">
+                        <div class="contents" id="finderChoices"></div>
+                        <span class="opt-label">years</span>
+                        <div class="opt-control">
+                            <div class="year-slider">
+                                <div class="year-bg"></div><div class="year-fill" id="yearFill"></div>
+                                <input type="range" id="yearMin" data-input="finderYears" aria-label="earliest year">
+                                <input type="range" id="yearMax" data-input="finderYears" aria-label="latest year">
                             </div>
-
-                            <span class="opt-label">order</span>
-                            <div class="opt-control">
-                                <div class="opt-tabs">
-                                    <button class="opt-tab active" data-opt="order" data-value="unordered" onclick="setOptTab(this,'order','unordered')">any order</button>
-                                    <button class="opt-tab" data-opt="order" data-value="ordered" onclick="setOptTab(this,'order','ordered')">in order</button>
-                                    <button class="opt-tab" data-opt="order" data-value="back-to-back" onclick="setOptTab(this,'order','back-to-back')">back-to-back</button>
-                                </div>
-                                <span class="help-icon" tabindex="0">?<span class="help-tooltip"><b>in order:</b> your songs must appear in the setlist in the order you selected them, but other songs can appear between them.<br><br><b>back-to-back:</b> your songs must appear consecutively in the setlist, with nothing between them.</span></span>
-                            </div>
-
-                            <span class="opt-label">sort</span>
-                            <div class="opt-control">
-                                <div class="opt-tabs">
-                                    <button class="opt-tab active" data-opt="sort" data-value="desc" onclick="setOptTab(this,'sort','desc')">newest first</button>
-                                    <button class="opt-tab" data-opt="sort" data-value="asc" onclick="setOptTab(this,'sort','asc')">oldest first</button>
-                                </div>
-                            </div>
-
-                            <span class="opt-label">years</span>
-                            <div class="opt-control" id="yearRangeWrap">
-                                <div class="year-slider-track" id="yearSliderTrack">
-                                    <div class="year-slider-bg"></div>
-                                    <div class="year-slider-fill" id="yearSliderFill"></div>
-                                    <input type="range" id="yearMin" class="year-range" oninput="onYearSlider()" aria-label="earliest year">
-                                    <input type="range" id="yearMax" class="year-range" oninput="onYearSlider()" aria-label="latest year">
-                                </div>
-                                <span class="opt-value" id="yearRangeLabel"></span>
-                            </div>
-
-                            <span class="opt-label">filter</span>
-                            <div class="opt-control opt-switches">
-                                <label class="opt-switch">
-                                    <span class="toggle-switch"><input type="checkbox" id="recordingsOnly" onchange="setFinderFlag('recordingsOnly', this.checked);onFinderChange()"><span class="toggle-slider"></span></span>
-                                    only shows with recordings
-                                </label>
-                                <label class="opt-switch" id="finderHideListenedRow" hidden title="hides shows you've marked as listened on the shows tab">
-                                    <span class="toggle-switch"><input type="checkbox" id="finderHideListened" onchange="setFinderFlag('hideListened', this.checked);onFinderChange()"><span class="toggle-slider"></span></span>
-                                    hide shows I've listened to
-                                </label>
-                            </div>
+                            <span class="opt-value" id="yearLabel"></span>
                         </div>
-                        <div class="opt-footer"><button class="opt-reset" id="finderReset" onclick="resetFinderOpts()" hidden>reset options</button></div>
-                    </div>
-                </details>
-            </div>
-            <div class="results" id="finderResults"></div>
-        </div>
-
-        <!-- LENGTH TAB -->
-        <div class="tab-panel" id="tab-lengths">
-            <div class="opt-tabs" style="margin:0 0 14px 0;">
-                <button class="opt-tab active" onclick="setLengthView('songs', this)">songs</button>
-                <button class="opt-tab" onclick="setLengthView('shows', this)">shows</button>
-            </div>
-            <div id="statsFilterRow">
-                <p style="font-family:Monaco, 'JetBrains Mono', monospace;font-size:13px;color:inherit;margin:0 0 12px 0;">how often each song is played and how long it runs. click a column to sort, a song for details.</p>
-                <input type="text" class="search-box" id="statsFilter" placeholder="filter songs..." oninput="renderStatsTable()" style="margin:0 0 12px 0;">
-            </div>
-            <div id="statsContent"></div>
-            <p class="stats-note stats-credit">Thanks to Alison for calculating song timings for shows between 2024 and 2026</p>
-        </div>
-
-        <!-- DISCOVER TAB -->
-        <div class="tab-panel" id="tab-discover">
-            <p style="font-family:Monaco, 'JetBrains Mono', monospace;font-size:13px;color:inherit;margin:0 0 12px 0;">pick a show you've heard, get recommendations for something as similar, or as different as possible.</p>
-
-            <h2 style="margin-top:0;">seed show</h2>
-            <p style="font-family:Monaco, 'JetBrains Mono', monospace;font-size:12px;color:inherit;margin:0 0 8px 0;">pick a show to base the search off of.</p>
-            <div class="show-search-wrap">
-                <input type="text" class="show-search-box" id="showSearch" placeholder="search by date or venue..." oninput="onShowSearch()" onblur="closeDropdown()" autocomplete="off">
-                <div class="show-dropdown" id="showDropdown"></div>
-            </div>
-            <div style="margin:8px 0 0 0;" id="seedDisplay"></div>
-
-            <h2>listened list <span class="listened-count" id="listenedCount"></span></h2>
-            <div id="discoverAccountListened" style="display:none;margin-bottom:8px;font-family:Monaco,'JetBrains Mono',monospace;font-size:12px;">
-                <label><input type="checkbox" id="discoverUseAccount" onchange="toggleAccountListened()"> use my listened shows from my account</label>
-            </div>
-            <p style="font-family:Monaco, 'JetBrains Mono', monospace;font-size:12px;color:inherit;margin:0 0 8px 0;">shows to exclude from recommendations. paste one date per line (YYYY-MM-DD)</p>
-            <textarea id="listenedPaste" rows="6" placeholder="2003-07-15&#10;2005-09-10&#10;2010-03-14" style="font-family:Monaco,'JetBrains Mono',monospace;font-size:12px;width:100%;box-sizing:border-box;border:1px solid #ccc;padding:6px;" oninput="updateListenedCount()"></textarea>
-            <div style="margin-top:6px;display:flex;align-items:center;gap:8px;font-family:Monaco,'JetBrains Mono',monospace;font-size:12px;">
-                <button class="upload-btn" style="font-size:12px;padding:4px 14px;" onclick="document.getElementById('listenedFile').click()">upload file</button>
-                <input type="file" id="listenedFile" accept=".txt,.json" style="display:none" onchange="loadListened(this)">
-                <button class="download-btn" onclick="downloadListened()" id="downloadBtn" style="display:none;font-size:12px;padding:4px 14px;">download list</button>
-            </div>
-
-            <div style="margin-top:16px;display:flex;flex-direction:column;gap:6px;font-family:Monaco, 'JetBrains Mono', monospace;font-size:13px;">
-                <label><input type="checkbox" id="discoverRecordingsOnly"> recordings only</label>
-                <span>recommend:
-                    <label style="margin-left:8px;"><input type="radio" name="discoverMode" value="different" checked> most different</label>
-                    <label style="margin-left:12px;"><input type="radio" name="discoverMode" value="similar"> most similar</label>
-                </span>
-                <span>view:
-                    <label style="margin-left:8px;"><input type="radio" name="discoverView" value="list" checked> list</label>
-                    <label style="margin-left:12px;"><input type="radio" name="discoverView" value="graph"> graph</label>
-                </span>
-            </div>
-            <div>
-                <button class="find-btn" onclick="discoverShows()">recommend</button>
-                <button class="find-btn" onclick="randomShow()" style="margin-left:6px;">random</button>
-                <button class="clear-btn" onclick="clearDiscover()">clear</button>
-            </div>
-            <div class="results" id="discoverResults"></div>
-            <div id="discoverGraphControls" style="display:none;margin-top:12px;font-family:Monaco,'JetBrains Mono',monospace;font-size:12px;">
-                min similarity: <span id="discoverThresholdLabel">50%</span><br>
-                <input type="range" id="discoverThreshold" min="0" max="100" step="1" value="50" style="width:100%;max-width:400px;margin-top:4px;">
-            </div>
-            <div id="discoverGraph" style="display:none;position:relative;"></div>
-            <div id="discoverGraphCard" style="display:none;margin-top:12px;"></div>
-        </div>
-
-        <!-- PICKS TAB -->
-        <div class="tab-panel" id="tab-picks">
-          <p style="font-family:Monaco,'JetBrains Mono',monospace;font-size:13px;color:inherit;margin:0 0 16px 0;">hand-picked shows from the community worth hearing.<span id="picksLoginNote" style="display:none;"> <a href="#" onclick="showAuthModal();return false;">log in</a> to add your own picks.</span></p>
-          <div id="picksTopShows" style="margin-bottom:24px;"></div>
-          <div id="picksContainer"></div>
-        </div>
-
-        <!-- VERSIONS TAB -->
-        <div class="tab-panel" id="tab-best-versions">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin:0 0 12px 0;">
-                <p style="font-family:Monaco, 'JetBrains Mono', monospace;font-size:13px;color:inherit;margin:0;">community-voted best performances of each song. click a song to see all versions ranked by votes.</p>
-                <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;font-family:Monaco,'JetBrains Mono',monospace;font-size:12px;">
-                    <span>a–z</span>
-                    <label class="toggle-switch"><input type="checkbox" id="sortToggleVersions" onchange="toggleSongSort()"><span class="toggle-slider"></span></label>
-                    <span>by album</span>
-                </div>
-            </div>
-            <div id="versionsSongSearch" style="margin-bottom:10px;">
-                <input type="text" class="search-box" id="versionsSearchInput" placeholder="filter songs..." oninput="renderVersionsTab()" style="margin-bottom:0;">
-            </div>
-            <div id="versionsContent"></div>
-        </div>
-
-        <!-- TAPERS TAB -->
-        <div class="tab-panel" id="tab-tapers">
-            <p style="font-family:Monaco, 'JetBrains Mono', monospace;font-size:13px;color:inherit;margin:0 0 12px 0;">people credited as taping or mastering a recording on archive.org. if you want your account linked and it's not already, message AyyCap on discord</p>
-            <div style="margin-bottom:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
-                <input type="text" class="search-box" id="tapersFilter" placeholder="filter by name..." oninput="filterTapers(this.value)" style="margin:0;flex:1;min-width:160px;">
-                <div style="display:flex;align-items:center;gap:6px;font-family:Monaco,'JetBrains Mono',monospace;font-size:12px;color:inherit;">
-                    sort by:
-                    <select id="tapersSort" onchange="renderTapersTab()" style="font-family:Monaco,'JetBrains Mono',monospace;font-size:12px;border:1px solid #ccc;padding:2px 4px;">
-                        <option value="recordings">recordings</option>
-                        <option value="name">name</option>
-                    </select>
-                </div>
-                <label class="switch-label" style="font-family:Monaco, 'JetBrains Mono', monospace;font-size:12px;color:inherit;display:flex;align-items:center;gap:8px;cursor:pointer;">
-                    <div class="toggle-switch">
-                        <input type="checkbox" id="tapersShowOneOff" onchange="toggleTapersOneOff(this.checked)">
-                        <span class="toggle-slider"></span>
-                    </div>
-                    <span>show one-off tapers<span id="tapersOneOffCount" class="muted"></span></span>
-                </label>
-            </div>
-            <div id="tapersContainer"></div>
-            <script>document.getElementById('tapersShowOneOff').checked = localStorage.getItem('tapersShowOneOff') === '1';</script>
-        </div>
-
-        <!-- USERS TAB -->
-        <div class="tab-panel" id="tab-users">
-            <p style="font-family:Monaco, 'JetBrains Mono', monospace;font-size:13px;color:inherit;margin:0 0 12px 0;">users who have made their profile public. <span id="usersPublicNote"></span></p>
-            <div id="usersControls" style="display:none;margin-bottom:12px;display:none;gap:12px;align-items:center;flex-wrap:wrap;">
-                <input type="text" class="search-box" id="usersFilter" placeholder="filter by username..." oninput="filterUsers(this.value)" style="margin:0;flex:1;min-width:160px;">
-                <div style="display:flex;align-items:center;gap:6px;font-family:Monaco,'JetBrains Mono',monospace;font-size:12px;color:inherit;">
-                    sort by:
-                    <select id="usersSort" onchange="sortUsers(this.value)" style="font-family:Monaco,'JetBrains Mono',monospace;font-size:12px;border:1px solid #ccc;padding:2px 4px;">
-                        <option value="signup">sign up date</option>
-                        <option value="attended">shows attended</option>
-                        <option value="listened">shows listened</option>
-                    </select>
-                </div>
-            </div>
-            <div id="usersContainer"><p style="font-family:Monaco,'JetBrains Mono',monospace;font-size:13px;color:inherit;">loading...</p></div>
-        </div>
-
-        <!-- TRACK TAB -->
-        <!-- ERAS TAB -->
-        <div class="tab-panel" id="tab-shows">
-            <p style="font-family:Monaco, 'JetBrains Mono', monospace;font-size:13px;color:inherit;margin:0 0 8px 0;">shows grouped by year. highlighted recordings are highest quality.</p>
-            <div style="display:flex;align-items:center;gap:16px;margin-bottom:8px;">
-                <label class="switch-label" style="font-family:Monaco, 'JetBrains Mono', monospace;font-size:13px;color:inherit;display:flex;align-items:center;gap:8px;cursor:pointer;">
-                    <div class="toggle-switch">
-                        <input type="checkbox" id="erasRecordingsOnly" onchange="localStorage.setItem('erasRecordingsOnly', this.checked ? '1' : '0'); buildEras()">
-                        <span class="toggle-slider"></span>
-                    </div>
-                    recordings only
-                </label>
-                <label class="switch-label" style="font-family:Monaco, 'JetBrains Mono', monospace;font-size:13px;color:inherit;display:flex;align-items:center;gap:8px;cursor:pointer;">
-                    <div class="toggle-switch">
-                        <input type="checkbox" id="erasSetlistsOnly" onchange="localStorage.setItem('erasSetlistsOnly', this.checked ? '1' : '0'); buildEras()">
-                        <span class="toggle-slider"></span>
-                    </div>
-                    setlists only
-                </label>
-                <label class="switch-label" style="font-family:Monaco, 'JetBrains Mono', monospace;font-size:13px;color:inherit;display:flex;align-items:center;gap:8px;cursor:pointer;">
-                    <div class="toggle-switch">
-                        <input type="checkbox" id="erasShowLineage" onchange="localStorage.setItem('erasShowLineage', this.checked ? '1' : '0'); buildEras()">
-                        <span class="toggle-slider"></span>
-                    </div>
-                    show lineage
-                </label>
-            </div>
-            <p id="erasTrackLoggedOut" style="font-family:Monaco,'JetBrains Mono',monospace;font-size:12px;margin:0 0 12px 0;" class="muted">log in to track shows you've attended or listened to.</p>
-            <div id="erasTrackSection" style="display:none;margin-bottom:12px;">
-                <div id="trackStats" style="font-family:Monaco,'JetBrains Mono',monospace;font-size:12px;color:inherit;margin-bottom:8px;"></div>
-                <details class="track-import">
-                    <summary style="font-family:Monaco, 'JetBrains Mono', monospace;font-size:12px;cursor:pointer;user-select:none;">bulk import</summary>
-                    <div style="margin-top:10px;">
-                        <p style="font-family:Monaco, 'JetBrains Mono', monospace;font-size:12px;color:inherit;margin:0 0 8px 0;">paste one show date per line (YYYY-MM-DD)</p>
-                        <p style="font-family:Monaco, 'JetBrains Mono', monospace;font-size:11px;color:inherit;margin:0 0 8px 0;">note: the lee's palace late show (apr 24, 2011) is listed as 2011-04-24b</p>
-                        <textarea id="trackImportInput" rows="6" style="font-family:Monaco,'JetBrains Mono',monospace;font-size:12px;width:100%;box-sizing:border-box;border:1px solid #ccc;padding:6px;" placeholder="2003-07-15&#10;2005-09-10&#10;2010-03-14"></textarea>
-                        <div style="margin-top:6px;display:flex;flex-direction:column;gap:8px;font-family:Monaco,'JetBrains Mono',monospace;font-size:12px;">
-                            <div style="display:flex;align-items:center;gap:8px;">
-                                mark as:
-                                <select id="trackImportField" style="font-family:Monaco,'JetBrains Mono',monospace;font-size:12px;border:1px solid #ccc;padding:2px 4px;">
-                                    <option value="attended">attended</option>
-                                    <option value="listened">listened</option>
-                                </select>
-                            </div>
-                            <div style="display:flex;gap:8px;">
-                                <button class="find-btn" onclick="bulkImportTracking()">import</button>
-                                <button class="find-btn secondary-btn" onclick="document.getElementById('trackImportFile').click()">upload file</button>
-                                <input type="file" id="trackImportFile" accept=".txt,.json" style="display:none" onchange="loadTrackFile(this)">
-                            </div>
+                        <span class="opt-label">filter</span>
+                        <div class="opt-control column">
+                            <label class="switch-row small"><span class="switch"><input type="checkbox" id="finderRecordings" data-change="finderRecordings"><span></span></span> only shows with recordings</label>
+                            <label class="switch-row small" id="finderHideListenedRow" hidden title="hides shows you've marked as listened on the shows tab"><span class="switch"><input type="checkbox" id="finderHideListened" data-change="finderHideListened"><span></span></span> hide shows I've listened to</label>
                         </div>
-                        <div id="trackImportResult" style="font-family:Monaco,'JetBrains Mono',monospace;font-size:12px;margin-top:8px;color:inherit;"></div>
                     </div>
-                </details>
-            </div>
-            <div id="erasContainer"></div>
-            <p class="stats-note stats-credit">Thank you to Amoney for providing a complete list of preferred recordings from 2003-2023, and Alison for the rest</p>
+                    <div class="opt-footer"><button class="link-btn opt-reset" id="finderReset" data-click="finderReset" hidden>reset options</button></div>
+                </div>
+            </details>
         </div>
+        <div class="results" id="finderResults"></div>
+    </section>
 
-
-        <!-- PREDICTIONS TAB -->
-        <div class="tab-panel" id="tab-predictions">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin:0 0 12px 0;">
-                <p style="font-family:Monaco, 'JetBrains Mono', monospace;font-size:13px;color:inherit;margin:0;max-width:600px;">
-                    bet gliffcoins on upcoming setlists. odds are based off of the last 250 shows, and are weighted towards recent ones. bets move the odds. compete for a spot on the leaderboard.
-                </p>
-                <div id="predBalance" style="font-family:Monaco,'JetBrains Mono',monospace;font-size:13px;color:inherit;flex-shrink:0;"></div>
-            </div>
-            <div id="predictionsResults"></div>
-
-            <div class="pred-section-break">
-                <span>your standing</span>
-            </div>
-
-            <div class="era-block">
-                <div class="era-header" onclick="predTogglePanel('leaderboard')">
-                    <div>
-                        <div class="era-title">leaderboard</div>
-                        <div class="pred-venue" id="predLeaderboardMeta"></div>
-                    </div>
-                    <div style="display:flex;align-items:center;gap:16px;">
-                        <div class="era-toggle" id="toggle-predpanel-leaderboard">+</div>
-                    </div>
-                </div>
-                <div class="era-body" id="body-predpanel-leaderboard">
-                    <div id="predLeaderboard"></div>
-                </div>
-            </div>
-            <div class="era-block" id="predpanel-mybets">
-                <div class="era-header" onclick="predTogglePanel('mybets')">
-                    <div>
-                        <div class="era-title" id="predMyBetsTitle">your bets</div>
-                        <div class="pred-venue" id="predMyBetsMeta"></div>
-                    </div>
-                    <div style="display:flex;align-items:center;gap:12px;">
-                        <select id="predBetsUser" class="pred-user-select"
-                                onclick="event.stopPropagation()"
-                                onchange="predSelectBetsUser(this.value)"></select>
-                        <div class="era-toggle" id="toggle-predpanel-mybets">+</div>
-                    </div>
-                </div>
-                <div class="era-body" id="body-predpanel-mybets">
-                    <div id="predMyBets"></div>
-                </div>
-            </div>
-            <div id="predBetDialog" class="pred-dialog"></div>
+    <section class="view" id="view-shows" hidden>
+        <p>shows grouped by year. highlighted recordings are highest quality.</p>
+        <div class="controls">
+            <label class="switch-row"><span class="switch"><input type="checkbox" id="showsRecordings" data-change="showsToggle"><span></span></span> recordings only</label>
+            <label class="switch-row"><span class="switch"><input type="checkbox" id="showsSetlists" data-change="showsToggle"><span></span></span> setlists only</label>
+            <label class="switch-row"><span class="switch"><input type="checkbox" id="showsLineage" data-change="showsToggle"><span></span></span> show lineage</label>
         </div>
-    </main>
+        <div id="showsTrack"></div>
+        <div id="showsList"></div>
+        <p class="credit">thank you to Amoney for providing a complete list of preferred recordings from 2003-2023, and Alison for the rest</p>
+    </section>
 
-    <script src="best-recordings-loader.js"></script>
-    <script src="tapers-loader.js"></script>
-    <script src="songs.js"></script>
-    <script src="index.js"></script>
-    <script src="finder.js"></script>
-    <script src="stats.js"></script>
-    <script src="discover.js"></script>
-    <script src="note-autosave.js"></script>
-    <script src="eras.js"></script>
-    <script src="tapers.js"></script>
-    <script src="versions.js"></script>
-    <script src="picks.js"></script>
-    <script src="predictions.js"></script>
-    <script src="users.js"></script>
+    <section class="view" id="view-discover" hidden>
+        <p>pick a show you've heard, get recommendations for something as similar, or as different as possible.</p>
+        <h2>seed show</h2>
+        <p class="hint">pick a show to base the search off of.</p>
+        <div class="search-wrap">
+            <input type="text" class="search-box wide" id="showSearch" placeholder="search by date or venue..." autocomplete="off" data-input="discoverSearch" data-focusout="dropdownBlur">
+            <div class="dropdown" id="showDropdown" hidden></div>
+        </div>
+        <div id="seedDisplay"></div>
+        <h2>listened list <span class="listened-count" id="listenedCount"></span></h2>
+        <label class="hint account-listened" id="discoverAccount" hidden><input type="checkbox" id="discoverUseAccount" data-change="discoverAccount"> use my listened shows from my account</label>
+        <p class="hint">shows to exclude from recommendations. paste one date per line (YYYY-MM-DD)</p>
+        <textarea id="listenedPaste" rows="6" placeholder="2003-07-15&#10;2005-09-10&#10;2010-03-14" data-input="discoverListed"></textarea>
+        <div class="upload-row">
+            <label class="btn-secondary">upload file<input type="file" accept=".txt,.json" hidden data-change="discoverUpload"></label>
+            <button class="btn-secondary" id="listenedDownload" data-click="discoverDownload" hidden>download list</button>
+        </div>
+        <div class="controls column">
+            <label><input type="checkbox" id="discoverRecordings"> recordings only</label>
+            <span>recommend:
+                <label><input type="radio" name="discoverMode" value="different" checked> most different</label>
+                <label><input type="radio" name="discoverMode" value="similar"> most similar</label></span>
+            <span>view:
+                <label><input type="radio" name="discoverView" value="list" checked data-change="discoverView"> list</label>
+                <label><input type="radio" name="discoverView" value="graph" data-change="discoverView"> graph</label></span>
+        </div>
+        <div class="button-row">
+            <button class="btn big" data-click="discoverRecommend">recommend</button>
+            <button class="btn big" data-click="discoverRandom">random</button>
+            <button class="btn-secondary big" data-click="discoverClear">clear</button>
+        </div>
+        <div class="results" id="discoverResults"></div>
+        <div id="discoverGraphControls" hidden>min similarity: <span id="discoverThresholdLabel">50%</span><br>
+            <input type="range" id="discoverThreshold" min="0" max="100" step="1" value="50" data-input="discoverThreshold"></div>
+        <div class="graph" id="discoverGraph" hidden></div>
+        <div id="discoverGraphCard" hidden></div>
+    </section>
+
+    <section class="view" id="view-lengths" hidden>
+        <div id="lengthsTabs"></div>
+        <div id="lengthsFilterRow">
+            <p>how often each song is played and how long it runs. click a column to sort, a song for details.</p>
+            <input type="text" class="search-box" id="lengthsFilter" placeholder="filter songs..." data-input="lengthsFilter">
+        </div>
+        <div id="lengthsContent"></div>
+        <p class="credit">thanks to Alison for calculating song timings for shows between 2024 and 2026</p>
+    </section>
+
+    <section class="view" id="view-picks" hidden>
+        <p>hand-picked shows from the community worth hearing.<span id="picksLoginNote" hidden> <a href="#" data-click="openAuth">log in</a> to add your own picks.</span></p>
+        <div id="picksTop"></div>
+        <div id="picksList"></div>
+    </section>
+
+    <section class="view" id="view-best-versions" hidden>
+        <div class="intro-row">
+            <p>community-voted best performances of each song. click a song to see all versions ranked by votes.</p>
+            <label class="switch-row small">a–z <span class="switch"><input type="checkbox" class="song-sort" data-change="songSort"><span></span></span> by album</label>
+        </div>
+        <div id="versionsFilterRow"><input type="text" class="search-box" id="versionsFilter" placeholder="filter songs..." data-input="versionsFilter"></div>
+        <div id="versionsContent"></div>
+    </section>
+
+    <section class="view" id="view-users" hidden>
+        <p>users who have made their profile public. <span id="usersPublicNote"></span></p>
+        <div class="controls" id="usersControls" hidden>
+            <input type="text" class="search-box grow" id="usersFilter" placeholder="filter by username..." data-input="usersRender">
+            <label class="sort-by">sort by: <select id="usersSort" data-change="usersRender">
+                <option value="signup">sign up date</option><option value="attended">shows attended</option><option value="listened">shows listened</option>
+            </select></label>
+        </div>
+        <div id="usersList"></div>
+    </section>
+
+    <section class="view" id="view-tapers" hidden>
+        <p>people credited as taping or mastering a recording on archive.org. if you want your account linked and it's not already, message AyyCap on discord</p>
+        <div class="controls">
+            <input type="text" class="search-box grow" id="tapersFilter" placeholder="filter by name..." data-input="tapersRender">
+            <label class="sort-by">sort by: <select id="tapersSort" data-change="tapersRender"><option value="recordings">recordings</option><option value="name">name</option></select></label>
+            <label class="switch-row small"><span class="switch"><input type="checkbox" id="tapersOneOff" data-change="tapersOneOff"><span></span></span> show one-off tapers<span class="dim" id="tapersOneOffCount"></span></label>
+        </div>
+        <div id="tapersList"></div>
+    </section>
+
+    <section class="view" id="view-predictions" hidden>
+        <div class="intro-row">
+            <p>bet gliffcoins on upcoming setlists. odds are based off of the last 250 shows, and are weighted towards recent ones. bets move the odds. compete for a spot on the leaderboard.</p>
+            <div id="predBalance"></div>
+        </div>
+        <div id="predBoard"></div>
+        <div class="section-break"><span>your standing</span></div>
+        <div id="predLeaderboard"></div>
+        <div id="predBets"></div>
+        <div class="overlay" id="predDialog" hidden data-click="predDialogBackdrop"></div>
+    </section>
+
+    <section class="view" id="view-profile" hidden><div id="profileContent"></div></section>
+    <section class="view" id="view-settings" hidden><div id="settingsContent"></div></section>
+
+    <section class="view" id="view-changelog" hidden>
+        <h2>changelog</h2>
+        <p>updated automatically every day: shows added, recordings added, and dead recordings removed.</p>
+        <div id="changelogList"></div>
+    </section>
+
+    <section class="view" id="view-bands" hidden>
+        <h2>other bands</h2>
+        <p class="intro">setlists from <a href="https://setlist.fm" target="_blank">setlist.fm</a> · recordings from <a href="https://archive.org" target="_blank">archive.org</a>.</p>
+        <div class="controls">
+            <label>band: <select id="bandPicker" data-change="bandPick"></select></label>
+            <span class="dim small" id="bandsLastUpdated"></span>
+            <label class="switch-row"><span class="switch"><input type="checkbox" id="bandsRecordings" data-change="bandsRender"><span></span></span> recordings only</label>
+            <label class="switch-row"><span class="switch"><input type="checkbox" id="bandsSetlists" data-change="bandsRender"><span></span></span> setlists only</label>
+        </div>
+        <div id="bandsList"></div>
+    </section>
+</main>
+<div class="toast" id="errorToast" hidden></div>
 </body>
 </html>
