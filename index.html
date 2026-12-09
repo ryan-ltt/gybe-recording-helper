@@ -71,15 +71,26 @@
 
     <section class="view" id="view-song-finder">
         <div class="intro-row">
-            <p>pick songs you want to hear. shows that played them appear below.</p>
+            <p>pick songs you want to hear, or build a search from tiles. shows that fit appear below. <button class="link-btn finder-howto" data-click="finderHelpOpen">how to use</button></p>
             <label class="switch-row small">a–z <span class="switch"><input type="checkbox" class="song-sort" data-change="songSort"><span></span></span> by album</label>
         </div>
         <input type="text" class="search-box" id="songFilter" placeholder="filter songs..." data-input="finderFilter">
         <div id="finderSongs"></div>
         <div class="finder-bar">
-            <div class="finder-bar-row">
-                <div class="selected-list" id="finderSelected"></div>
-                <button class="btn-secondary finder-clear" id="finderClear" data-click="finderClear" hidden>clear</button>
+            <div class="q-strip" id="finderQuery" aria-label="your search"></div>
+            <div class="q-toolbar">
+                <div class="q-palette" id="finderPalette"></div>
+                <div class="q-actions">
+                    <button class="link-btn" id="finderTextToggle" data-click="finderTextToggle" title="type your search instead">text</button>
+                    <button class="link-btn" id="finderUndo" data-click="finderUndo">undo</button>
+                    <button class="link-btn" id="finderClear" data-click="finderClear">clear</button>
+                    <button class="help" data-click="finderHelpOpen" title="how to use the song finder" aria-label="how to use the song finder">?</button>
+                </div>
+            </div>
+            <div class="q-text" id="finderTextRow" hidden>
+                <input type="text" id="finderText" data-input="finderText" placeholder="cliff _ _ glacier &amp; ^ ...2 storm &amp; ! moya $" aria-label="type your search"
+                    autocomplete="off" autocapitalize="off" spellcheck="false">
+                <span class="q-text-error" id="finderTextError" aria-live="polite"></span>
             </div>
             <details class="finder-opts">
                 <summary><b>options</b> <span class="dim" id="finderSummary"></span></summary>
@@ -107,6 +118,46 @@
         </div>
         <div class="results" id="finderResults"></div>
     </section>
+
+    <div class="overlay" id="finderHelp" hidden data-click="finderHelpClose">
+        <div class="modal finder-help" role="dialog" aria-modal="true" aria-labelledby="finderHelpTitle">
+            <button class="close-btn" data-click="finderHelpDone" title="close">×</button>
+            <h3 id="finderHelpTitle">how to use the song finder</h3>
+            <p><b>tap a song</b> to add it to the search bar, or <b>drag it</b> to where you want it. tap it again to remove it.
+                your search will be written out in english to review.</p>
+            <dl class="help-tiles">
+                <dt><span class="q-tile q-song"><span class="q-main">cliff</span></span><span class="q-tile q-song"><span class="q-main">glacier</span></span></dt>
+                <dd>songs next to each other are played back to back</dd>
+                <dt><span class="q-tile q-op q-gap"><span class="q-main">●</span></span></dt>
+                <dd>exactly one of any song. multiple can be used in a row</dd>
+                <dt><span class="q-tile q-op q-any"><span class="q-main">…</span></span></dt>
+                <dd>any number of songs, or none</dd>
+                <dt><span class="q-tile q-op q-start"><span class="q-main">start</span></span><span class="q-tile q-op q-end"><span class="q-main">end</span></span></dt>
+                <dd>the start or the end of the set</dd>
+                <dt><span class="q-tile q-op q-and"><span class="q-main">AND</span></span></dt>
+                <dd>both sides must be in the show, anywhere. tapping two songs puts AND between them: tap the AND to remove it and make them back-to-back.</dd>
+                <dt><span class="q-tile q-op q-not"><span class="q-main">NOT</span></span></dt>
+                <dd>what follows it, up to the next AND, must <b>not</b> be in the show. it goes first in its part; the tiles it covers are crossed out.</dd>
+                <dt><span class="q-tile q-op q-any"><span class="q-main">…<span class="q-max">≤2</span></span><span class="q-more">▾</span></span></dt>
+                <dd>the ▾ on … sets a limit: at most two songs, or none.</dd>
+                <dt><span class="q-tile q-song"><span class="q-main">storm<span class="q-or">or</span>moya</span></span></dt>
+                <dd>either song works here. drag one song into a space that another occupies. pressing the down arrow takes one out</dd>
+            </dl>
+            <p><b>examples</b></p>
+            <ul class="help-examples">
+                <li><span class="q-tile q-song"><span class="q-main">cliff</span></span><span class="q-tile q-op q-gap"><span class="q-main">●</span></span><span class="q-tile q-op q-gap"><span class="q-main">●</span></span><span class="q-tile q-song"><span class="q-main">glacier</span></span> two songs between cliff and glacier</li>
+                <li><span class="q-tile q-op q-start"><span class="q-main">start</span></span><span class="q-tile q-op q-gap"><span class="q-main">●</span></span><span class="q-tile q-op q-gap"><span class="q-main">●</span></span><span class="q-tile q-song"><span class="q-main">storm</span></span> storm played third</li>
+                <li><span class="q-tile q-song"><span class="q-main">moya</span></span><span class="q-tile q-op q-end"><span class="q-main">end</span></span> sets that close with moya</li>
+                <li><span class="q-tile q-op q-start"><span class="q-main">start</span></span><span class="q-tile q-op q-any"><span class="q-main">…<span class="q-max">≤2</span></span></span><span class="q-tile q-song"><span class="q-main">storm</span></span> storm in the first three songs</li>
+                <li><span class="q-tile q-song"><span class="q-main">moya</span></span><span class="q-tile q-op q-and"><span class="q-main">AND</span></span><span class="q-tile q-op q-not"><span class="q-main">NOT</span></span><span class="q-tile q-song q-ruled-out"><span class="q-main">moya</span></span><span class="q-tile q-op q-end q-ruled-out"><span class="q-main">end</span></span> moya, but not as the closer</li>
+            </ul>
+            <p><b>move or remove a tile:</b> <span id="finderHelpHold">drag a tile</span> somewhere else or out. tapping a tile removes it.</p>
+            <p><b>typing:</b> "text" opens a box to type a search in. _ is ●, ... is … (...2 is "at most two"), ^ is start, $ is end, &amp; is AND, ! is NOT and | is or,
+                as in <code>cliff _ _ glacier &amp; ^ ...2 storm &amp; ! moya $</code>.</p>
+            <p>if there is no exact match, you'll see the closest shows instead.</p>
+            <button class="btn" data-click="finderHelpDone">got it</button>
+        </div>
+    </div>
 
     <section class="view" id="view-shows" hidden>
         <p>shows grouped by year. highlighted recordings are highest quality.</p>

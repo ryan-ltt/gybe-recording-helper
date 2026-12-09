@@ -126,11 +126,15 @@ export const renderActions = defineActions({
     },
 });
 
-/** A show as a result card (finder, discover): the setlist inline, `highlight` songs marked. */
-export function showCard(s: Show, label: Part, highlight: ReadonlySet<string> = new Set()): Html {
-    const songs = s.songs.map((raw, i) => {
+/** A show as a result card (finder, discover): the setlist inline, `highlight` songs (or setlist positions) marked. */
+export function showCard(s: Show, label: Part, highlight: ReadonlySet<string> | ((i: number) => boolean) = new Set()): Html {
+    const marked = (raw: string, i: number): boolean => {
+        if (typeof highlight === 'function') return highlight(i);
         const canon = normalizeSong(raw);
-        return html`${canon !== null && highlight.has(canon) ? html`<span class="matched">${raw}</span>` : raw}${lengthTag(s.song_lengths?.[i])}`;
+        return canon !== null && highlight.has(canon);
+    };
+    const songs = s.songs.map((raw, i) => {
+        return html`${marked(raw, i) ? html`<span class="matched">${raw}</span>` : raw}${lengthTag(s.song_lengths?.[i])}`;
     });
     return html`<div class="result-show">
         <div class="show-header">

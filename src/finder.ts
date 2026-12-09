@@ -1,10 +1,17 @@
-// Song finder: pick songs, see the shows that played them. Every change re-runs
-// the search (it's cheap) and is written to the hash so a search can be shared.
-import { $, $input, defineActions, html, join, on, setHtml, sortable, touch, val, type Html } from './dom.ts';
+// Song finder: build a search from song tiles (finder-strip.ts, read as in pattern.ts),
+// see the shows that fit it. Every change re-runs the search (it's cheap) and is
+// written to the hash so a search can be shared. When no show fits exactly, the
+// closest ones are listed instead.
+import { $, $input, compare, defineActions, html, join, on, setHtml, touch, val, type Html } from './dom.ts';
 import { defineView, refresh, setQuery } from './router.ts';
 import { moreButton, PAGE, showCard } from './render.ts';
-import { ALBUMS, PART_OF, SONGS, searchTerms } from './songs.ts';
-import { auth, canon, showIndex, shows, tracking, type Show } from './state.ts';
+import { ALBUMS, SONGS, searchTerms } from './songs.ts';
+import { auth, canon, shows, tracking, type Show } from './state.ts';
+import { clauses, fit, isBag, parse, problem, serialize, songsOf, unfinished, type Fit, type Tile } from './pattern.ts';
+import { describe } from './pattern-words.ts';
+import {
+    append, canUndo, current, paletteHtml, removeAlt, removeSong, removeSongs, removeTile, renderStrip, setTiles, setAnyMax, toggleMenu, undo, wireStrip,
+} from './finder-strip.ts';
 
 // ─── Song list order, shared with best versions ───────────────────────────
 export type SongSort = 'alpha' | 'album';
@@ -26,29 +33,18 @@ export function songGroups(): { album: number | null; name: string; year: number
 export const matchesFilter = (song: string, filter: string): boolean => filter === '' || searchTerms(song).some(t => t.includes(filter));
 
 // ─── State ────────────────────────────────────────────────────────────────
-const CHOICES = {
-    mode: { any: 'any song', all: 'all songs' },
-    order: { unordered: 'any order', ordered: 'in order', 'back-to-back': 'back-to-back' },
-    sort: { desc: 'newest first', asc: 'oldest first' },
-} as const;
-type Choice = keyof typeof CHOICES;
-type Opts = { [K in Choice]: keyof (typeof CHOICES)[K] };
-const DEFAULTS: Opts = { mode: 'any', order: 'unordered', sort: 'desc' };
-type Position = 'first' | 'last';
-
-let picked: string[] = [];
-let positions = new Map<string, Position>();
-let opts: Opts = { ...DEFAULTS };
+const SORTS = { desc: 'newest first', asc: 'oldest first' } as const;
+type Sort = keyof typeof SORTS;
+let sort: Sort = 'desc';
 let recordingsOnly = false;
 let hideListened = false;
+let textOpen = localStorage.getItem('finderText') === '1';
 let shown = PAGE;
 
 const yearInputs = (): [HTMLInputElement, HTMLInputElement] => [$input('yearMin'), $input('yearMax')];
 const bounds = (): [number, number] => [Number($input('yearMin').min), Number($input('yearMin').max)];
 const years = (): [number, number] => [Number($input('yearMin').value), Number($input('yearMax').value)];
 const allYears = (): boolean => { const [lo, hi] = bounds(), [a, b] = years(); return a === lo && b === hi; };
-const numbered = (): boolean => opts.order !== 'unordered';
-const lookup = (song: string): string[] => { const parent = PART_OF[song]; return parent === undefined ? [song] : [song, parent]; };
 
 function setYears(min: number, max: number): void {
     const [a, b] = yearInputs();
@@ -61,53 +57,33 @@ function setYears(min: number, max: number): void {
 }
 
 // ─── Matching ─────────────────────────────────────────────────────────────
-type Match = { show: Show; label: string };
-
-function inSequence(songs: readonly (string | null)[], adjacent: boolean): boolean {
-    const hits = (c: string | null | undefined, song: string | undefined): boolean =>
-        c !== null && c !== undefined && song !== undefined && lookup(song).includes(c);
-    if (!adjacent) {
-        let qi = 0;
-        for (const c of songs) if (hits(c, picked[qi]) && ++qi === picked.length) return true;
-        return false;
-    }
-    return songs.some((_, j) => j + picked.length <= songs.length && picked.every((song, k) => hits(songs[j + k], song)));
-}
+type Match = Fit & { i: number; show: Show };
 
 function keep(i: number): boolean {
-    const s = shows[i], c = canon[i] ?? [];
+    const s = shows[i];
     if (!s) return false;
     const [min, max] = years(), y = Number(s.date.slice(0, 4));
-    const ends: Record<Position, string | null | undefined> = { first: c[0], last: c.at(-1) };
-    return y >= min && y <= max && (!recordingsOnly || s.recordings.length > 0)
-        && (!hideListened || tracking.get(s.date)?.listened !== true)
-        && [...positions].every(([song, pos]) => { const end = ends[pos]; return end !== null && end !== undefined && lookup(song).includes(end); });
+    return y >= min && y <= max && (!recordingsOnly || s.recordings.length > 0) && (!hideListened || tracking.get(s.date)?.listened !== true);
 }
 
-function search(): Match[] {
-    const dir = opts.sort === 'asc' ? 1 : -1;
-    if (numbered()) {
-        const label = opts.order === 'back-to-back' ? 'songs back-to-back' : 'songs in order';
-        return shows.flatMap((show, i) => keep(i) && inSequence(canon[i] ?? [], opts.order === 'back-to-back') ? [{ i, show }] : [])
-            .sort((a, b) => dir * (a.i - b.i)).map(({ show }) => ({ show, label }));
-    }
-    const scores = new Map<number, number>();
-    for (const song of picked) {
-        for (const i of new Set(lookup(song).flatMap(s => showIndex.get(s) ?? []))) scores.set(i, (scores.get(i) ?? 0) + 1);
-    }
-    const min = opts.mode === 'all' ? picked.length : 1;
-    return [...scores].filter(([i, n]) => n >= min && keep(i))
-        .sort(([a, x], [b, y]) => x === y ? dir * (a - b) : y - x)
-        .flatMap(([i, n]) => { const show = shows[i]; return show ? [{ show, label: n === picked.length ? `all ${n} songs` : `${n} / ${picked.length} songs` }] : []; });
+/** Shows that fit exactly; failing that, every show that fits at all, closest first. */
+function search(cs: readonly (readonly Tile[])[]): { exact: boolean; matches: Match[] } {
+    const dir = sort === 'asc' ? 1 : -1;
+    const all = shows.flatMap((show, i) => { if (!keep(i)) return []; const f = fit(cs, canon[i] ?? []); return f.exact || f.score > 0 ? [{ ...f, i, show }] : []; });
+    const exact = all.filter(m => m.exact);
+    if (exact.length > 0) return { exact: true, matches: exact.sort((a, b) => dir * (a.i - b.i)) };
+    return { exact: false, matches: all.sort((a, b) => compare(b.score - a.score, dir * (a.i - b.i))) };
 }
 
 // ─── Rendering ────────────────────────────────────────────────────────────
 function renderPicker(): void {
     const filter = $input('songFilter').value.toLowerCase().trim();
-    const tag = (song: string): Html => html`<button class="song-tag${picked.includes(song) ? ' selected' : ''}" ${on('click', 'finderSong', song)}>${song}</button>`;
+    const used = new Set(songsOf(current()));
+    const tag = (song: string): Html => html`<button class="song-tag${used.has(song) ? ' used' : ''}" data-song="${song}"
+        ${on('click', 'finderSong', song)} title="${used.has(song) ? `in your search: tap to take ${song} out` : `add ${song} (or drag it into the search bar)`}">${song}</button>`;
     const albumBtn = (i: number): Html => {
         const a = ALBUMS[i];
-        const full = a?.songs.every(s => picked.includes(s)) === true;
+        const full = a?.songs.every(s => used.has(s)) === true;
         return html`<button class="album-btn${full ? ' active' : ''}" ${on('click', 'finderAlbum', i)}>${a?.name} <span class="dim">(${a?.year})</span></button>`;
     };
     setHtml('finderSongs', songSort === 'alpha'
@@ -118,26 +94,23 @@ function renderPicker(): void {
         })}`);
 }
 
-function renderSelected(): void {
-    $('finderClear').hidden = picked.length === 0;
-    const drag = numbered() && picked.length > 1;
-    const posBtn = (song: string, pos: Position): Html => html`<button class="pos-btn${positions.get(song) === pos ? ' active' : ''}" ${on('click', 'finderPos', `${pos}:${song}`)}
-        title="only sets that ${pos === 'first' ? 'open' : 'close'} with ${song}">${pos === 'first' ? 'opener' : 'closer'}</button>`;
-    setHtml('finderSelected', picked.length === 0 ? html`<span class="dim">no songs selected.</span>` : html`<span class="selected-label">selected:</span>${picked.map((s, i) =>
-        html`<span class="sel-chip" draggable="${drag}" data-idx="${i}">${numbered() ? `${i + 1}. ` : ''}${s}${posBtn(s, 'first')}${posBtn(s, 'last')}<button class="sel-remove" ${on('click', 'finderSong', s)} title="remove ${s}">×</button></span>`)}
-        <span class="help" tabindex="0" ${on('click', 'help')}>?<span class="help-tip"><b>opener / closer:</b> only show sets that start or end with that song.${drag && html`<br><br><b>${touch() ? 'press and hold, then drag' : 'drag'}</b> songs to change the order they must be played in.`}</span></span>`);
+function renderBar(): void {
+    renderStrip();
+    $('finderUndo').toggleAttribute('disabled', !canUndo());
+    $('finderClear').toggleAttribute('disabled', current().length === 0);
+    $('finderTextToggle').classList.toggle('active', textOpen);
+    $('finderTextRow').hidden = !textOpen;
+    const box = $input('finderText');
+    if (document.activeElement !== box) { box.value = serialize(current()); $('finderTextError').textContent = ''; }
 }
 
 function renderOptions(): void {
-    setHtml('finderChoices', html`${(Object.keys(CHOICES) as Choice[]).map(key => html`
-        <span class="opt-label">${key === 'mode' ? 'match' : key}</span>
-        <div class="opt-control"><div class="opt-tabs">${Object.entries(CHOICES[key]).map(([v, label]) =>
-            html`<button class="opt-tab${opts[key] === v ? ' active' : ''}" ${on('click', 'finderOpt', `${key}:${v}`)}>${label}</button>`)}</div>
-            ${key === 'order' && html`<span class="help" tabindex="0" ${on('click', 'help')}>?<span class="help-tip"><b>in order:</b> your songs must appear in the setlist in the order you selected them, but other songs can appear between them.<br><br><b>back-to-back:</b> your songs must appear consecutively in the setlist, with nothing between them.</span></span>`}
-        </div>`)}`);
+    setHtml('finderChoices', html`<span class="opt-label">sort</span>
+        <div class="opt-control"><div class="opt-tabs">${Object.entries(SORTS).map(([v, label]) =>
+            html`<button class="opt-tab${sort === v ? ' active' : ''}" ${on('click', 'finderSort', v)}>${label}</button>`)}</div></div>`);
     const [min, max] = years();
     const parts: [string, boolean][] = [
-        ...(Object.keys(CHOICES) as Choice[]).map((k): [string, boolean] => [(CHOICES[k] as Record<string, string>)[opts[k]] ?? '', opts[k] !== DEFAULTS[k]]),
+        [SORTS[sort], sort !== 'desc'],
         [allYears() ? 'all years' : min === max ? String(min) : `${min}–${max}`, !allYears()],
         ...(recordingsOnly ? [['with recordings', true] as [string, boolean]] : []),
         ...(hideListened ? [['hiding listened', true] as [string, boolean]] : []),
@@ -150,31 +123,34 @@ function renderOptions(): void {
 }
 
 function noResults(): Html {
-    const loosen = [positions.size > 0 && 'opener/closer', !allYears() && 'years', recordingsOnly && 'recordings only', hideListened && 'hide listened'].filter(x => x !== false);
-    const why = { 'back-to-back': 'no shows found with those songs back-to-back.', ordered: 'no shows found with those songs in that order.',
-        unordered: opts.mode === 'all' ? 'no shows found containing all selected songs.' : 'no shows found with these songs.' }[opts.order];
-    return html`<p class="no-results">${why}${loosen.length > 0 && ` try loosening: ${loosen.join(', ')}.`}</p>`;
+    const loosen = [!allYears() && 'years', recordingsOnly && 'recordings only', hideListened && 'hide listened'].filter(x => x !== false);
+    return html`<p class="no-results">no shows come close.${loosen.length > 0 && ` try loosening: ${loosen.join(', ')}.`}</p>`;
 }
 
+/** An unfinished or impossible query still searches with the parts that are fine, and says what to fix. */
 function renderResults(): void {
-    if (picked.length === 0) { setHtml('finderResults', html``); return; }
-    const matches = search();
-    if (matches.length === 0) { setHtml('finderResults', noResults()); return; }
-    const heading = numbered() ? `shows with ${matches[0]?.label ?? ''}` : opts.mode === 'all' ? 'shows containing all songs' : 'shows ranked by match';
-    const highlight = new Set(picked.flatMap(lookup));
-    const left = matches.length - shown;
-    setHtml('finderResults', html`<h2>${heading} (${matches.length} found)</h2>
-        ${matches.slice(0, shown).map(m => showCard(m.show, m.label, highlight))}
+    const q = current();
+    const all = clauses(q), cs = all.filter(c => problem(c) === null);
+    const fix = [unfinished(q), ...all.map(problem)].find(p => p !== null);
+    const note = fix !== undefined && html`<p class="q-note q-fix">${fix}</p>`;
+    if (cs.length === 0) { setHtml('finderResults', html`${note}`); return; }
+    const summary = html`<p class="q-summary">${describe(cs)}</p>${note}`;
+    const { exact, matches } = search(cs);
+    if (matches.length === 0) { setHtml('finderResults', html`${summary}${noResults()}`); return; }
+    const n = matches.length, left = n - shown;
+    setHtml('finderResults', html`${summary}
+        ${!exact && html`<p class="q-note">sorry, there are no shows that fit your search exactly, but these are close.</p>`}
+        <h2>${exact ? `${n} show${n === 1 ? '' : 's'}` : isBag(cs) ? 'shows ranked by match' : 'closest shows'} <span class="dim">(${n} found)</span></h2>
+        ${matches.slice(0, shown).map(m => showCard(m.show, m.label, (j: number) => m.at.has(j)))}
         ${moreButton(left, 'finderMore')}`);
 }
 
 function params(): URLSearchParams {
     const p = new URLSearchParams();
-    if (picked.length === 0) return p;
-    p.set('songs', picked.join(','));
-    for (const k of Object.keys(CHOICES) as Choice[]) if (opts[k] !== DEFAULTS[k]) p.set(k, opts[k]);
+    if (current().length === 0) return p;
+    p.set('q', serialize(current()));
+    if (sort !== 'desc') p.set('sort', sort);
     if (recordingsOnly) p.set('recordings', '1');
-    for (const [song, pos] of positions) p.append(pos, song);
     if (!allYears()) p.set('years', years().join('-'));   // "hide listened" is personal, so not in the link
     return p;
 }
@@ -183,8 +159,21 @@ function params(): URLSearchParams {
 function update(fresh = true): void {
     if (fresh) shown = PAGE;
     if (auth.kind === 'anon') hideListened = false;
-    renderPicker(); renderSelected(); renderOptions(); renderResults();
+    renderPicker(); renderBar(); renderOptions(); renderResults();
     setQuery('song-finder', params());
+}
+
+/** A link from before tiles: ?songs=a,b&order=ordered|back-to-back&first=a&last=b. */
+function legacy(p: URLSearchParams): Tile[] {
+    const songs = [...new Set((p.get('songs') ?? '').split(',').filter(s => SONGS.includes(s)))];
+    const song = (s: string): Tile => ({ kind: 'song', songs: [s] });
+    const order = p.get('order'), AND = { kind: 'and' } as const;
+    const main: Tile[] = order === 'back-to-back' ? songs.map(song)
+        : order === 'ordered' ? songs.flatMap((s, k) => k === 0 ? [song(s)] : [{ kind: 'any' } as const, song(s)])
+        : songs.flatMap((s, k) => k === 0 ? [song(s)] : [AND, song(s)]);
+    const pinned = (['first', 'last'] as const).flatMap(pos => p.getAll(pos).filter(s => songs.includes(s))
+        .flatMap((s): Tile[] => [AND, ...pos === 'first' ? [{ kind: 'start' } as const, song(s)] : [song(s), { kind: 'end' } as const]]));
+    return [...main, ...pinned];
 }
 
 function restore(p: URLSearchParams): void {
@@ -193,12 +182,11 @@ function restore(p: URLSearchParams): void {
         for (const el of yearInputs()) { el.min = String(Math.min(...ys)); el.max = String(Math.max(...ys)); }
         setYears(Math.min(...ys), Math.max(...ys));
     }
-    const songs = (p.get('songs') ?? '').split(',').filter(s => SONGS.includes(s));
-    if (songs.length > 0) {
-        picked = [...new Set(songs)];
-        positions = new Map((['first', 'last'] as const).flatMap(pos => p.getAll(pos).filter(s => picked.includes(s)).map(s => [s, pos] as const)));
-        const pick = <K extends Choice>(k: K): Opts[K] => { const v = p.get(k); return v !== null && v in CHOICES[k] ? v as Opts[K] : DEFAULTS[k]; };
-        opts = { mode: pick('mode'), order: pick('order'), sort: pick('sort') };
+    const q = p.get('q'), parsed = q === null ? null : parse(q);
+    if (parsed?.ok === true) setTiles(parsed.query, false);
+    else if (p.has('songs')) setTiles(legacy(p), false);
+    if (q !== null || p.has('songs')) {
+        sort = p.get('sort') === 'asc' ? 'asc' : 'desc';
         recordingsOnly = p.get('recordings') === '1';
         const [, a, b] = /^(\d{4})-(\d{4})$/.exec(p.get('years') ?? '') ?? [];
         const [l, h] = bounds(), clamp = (y: string | undefined, d: number): number => y === undefined ? d : Math.min(h, Math.max(l, Number(y)));
@@ -207,41 +195,70 @@ function restore(p: URLSearchParams): void {
     update(false);
 }
 
-function toggle(song: string): void {
-    if (picked.includes(song)) { picked = picked.filter(s => s !== song); positions.delete(song); } else picked = [...picked, song];
+// ─── How to use ───────────────────────────────────────────────────────────
+function openHelp(): void {
+    $('finderHelpHold').textContent = touch() ? 'press and hold a tile, then drag it' : 'drag a tile';
+    $('finderHelp').hidden = false;
+    $('finderHelp').querySelector<HTMLElement>('.btn')?.focus();
+    localStorage.setItem('finderHelpSeen', '1');
 }
+const closeHelp = (): void => { $('finderHelp').hidden = true; };
 
 let wired = false;
 defineView('song-finder', p => {
     if (!wired) {
         wired = true;
-        sortable($('finderSelected'), (from, to) => {
-            const [moved] = picked.splice(from, 1);
-            if (moved !== undefined) picked.splice(numbered() ? to : from, 0, moved);
-            update();
+        setHtml('finderPalette', paletteHtml());
+        wireStrip($('view-song-finder'), () => { update(); });
+        // typing: undo steps back over a whole edit of the text, not each key. Text that doesn't
+        // read as a search stays in the box, with what's wrong, rather than vanishing on blur.
+        let before: readonly Tile[] = [];
+        const box = $input('finderText');
+        box.addEventListener('focus', () => { before = current(); });
+        box.addEventListener('keydown', e => { if (e.key === 'Enter') box.blur(); });
+        box.addEventListener('blur', () => {
+            const r = parse(box.value);
+            if (!r.ok) { $('finderTextError').textContent = r.error; return; }
+            const after = current();
+            if (JSON.stringify(after) !== JSON.stringify(before)) { setTiles(before, false); setTiles(after); } else update(false);
         });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('finderHelp').hidden) closeHelp(); });
     }
     restore(p);
+    if (localStorage.getItem('finderHelpSeen') === null) openHelp();
 });
 
 export const finderActions = defineActions({
-    finderSong: el => { toggle(val(el)); update(); },
+    finderSong: el => { const s = val(el); if (songsOf(current()).includes(s)) removeSong(s); else append({ kind: 'song', songs: [s] }); },
     finderAlbum: el => {
-        const songs = ALBUMS[Number(val(el))]?.songs ?? [];
-        const all = songs.every(s => picked.includes(s));
-        for (const s of songs) if (picked.includes(s) === all) toggle(s);
-        update();
+        const songs = ALBUMS[Number(val(el))]?.songs.filter(s => SONGS.includes(s)) ?? [];
+        const used = new Set(songsOf(current()));
+        if (songs.every(s => used.has(s))) removeSongs(songs);
+        else append(...songs.filter(s => !used.has(s)).map((s): Tile => ({ kind: 'song', songs: [s] })));
     },
-    finderPos: el => {
-        const [pos, ...rest] = val(el).split(':'), song = rest.join(':');
-        if (positions.get(song) === pos) positions.delete(song); else positions.set(song, pos === 'first' ? 'first' : 'last');
-        update();
+    finderAdd: el => { const op = val(el); if (op === 'gap' || op === 'any' || op === 'start' || op === 'end' || op === 'and' || op === 'not') append({ kind: op }); },
+    finderAnyMax: el => { const [i, n] = val(el).split(':'); setAnyMax(Number(i), n === undefined || n === '' ? undefined : Number(n)); },
+    finderTile: el => { removeTile(Number(val(el))); },
+    finderTileMenu: el => { toggleMenu(Number(val(el))); },
+    finderAlt: el => { const [i, ...rest] = val(el).split(':'); removeAlt(Number(i), rest.join(':')); },
+    finderUndo: () => { undo(); },
+    finderClear: () => { setTiles([]); },
+    finderText: el => {
+        const text = (el as HTMLInputElement).value, r = parse(text);
+        // mid-word ("gla") isn't a mistake yet: say what's wrong once a word is finished
+        $('finderTextError').textContent = r.ok || !/\s$/.test(text) ? '' : r.error;
+        if (r.ok) setTiles(r.query, false);
     },
-    finderOpt: el => {
-        const [k, v] = val(el).split(':') as [Choice, string];
-        opts = { ...opts, [k]: v };
-        update();
+    finderTextToggle: () => {
+        textOpen = !textOpen;
+        localStorage.setItem('finderText', textOpen ? '1' : '0');
+        update(false);
+        if (textOpen) $input('finderText').focus();
     },
+    finderHelpOpen: () => { openHelp(); },
+    finderHelpClose: (el, ev) => { if (ev.target === el) closeHelp(); },
+    finderHelpDone: () => { closeHelp(); },
+    finderSort: el => { sort = val(el) === 'asc' ? 'asc' : 'desc'; update(); },
     finderYears: el => {
         let [min, max] = years();
         if (min > max) { if (el.id === 'yearMin') max = min; else min = max; }   // the dragged thumb pushes the other
@@ -250,8 +267,7 @@ export const finderActions = defineActions({
     },
     finderRecordings: el => { recordingsOnly = (el as HTMLInputElement).checked; update(); },
     finderHideListened: el => { hideListened = (el as HTMLInputElement).checked; update(); },
-    finderReset: () => { opts = { ...DEFAULTS }; recordingsOnly = false; hideListened = false; setYears(...bounds()); update(); },
-    finderClear: () => { picked = []; positions.clear(); update(); },
+    finderReset: () => { sort = 'desc'; recordingsOnly = false; hideListened = false; setYears(...bounds()); update(); },
     finderMore: () => { shown += PAGE; update(false); },
     finderFilter: () => { renderPicker(); },
     songSort: () => { toggleSongSort(); return refresh(); },

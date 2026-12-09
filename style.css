@@ -238,8 +238,6 @@ html.dark .toast { background: #3a1a1a; color: #ff9b9b; border-color: #ff6b6b; }
 .album-header + .song-grid { margin: 6px 0 16px; }
 .album-section > .song-grid:first-child { margin-top: 16px; }
 .finder-bar { position: sticky; top: 0; z-index: 5; margin-top: 16px; padding: 10px 14px; background: var(--panel); border: 2px solid var(--line); font-size: 13px; }
-.finder-bar-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.finder-clear { margin-top: 2px; padding: 3px 12px; font-size: 12px; flex-shrink: 0; }
 .finder-opts { margin-top: 8px; }
 .finder-opts summary { cursor: pointer; user-select: none; font-size: 12px; }
 .finder-opts summary > b { margin-right: 4px; }
@@ -253,13 +251,73 @@ html.dark .opts-box { border-color: var(--line); }
 .opt-label { font-size: 12px; color: var(--dim); }
 .opt-control { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .opt-control.column { flex-direction: column; align-items: flex-start; }
-.selected-list { line-height: 2; }
-.selected-label { margin-right: 6px; }
-.sel-chip { display: inline-block; background: var(--text); color: var(--on-text); font-size: 12px; line-height: 1.6; padding: 3px 6px 3px 10px; margin: 3px 4px 3px 0; }
-.sel-chip[draggable="true"] { cursor: grab; }
-.sel-remove { background: none; border: none; color: inherit; cursor: pointer; font-size: 14px; line-height: 1; padding: 0 2px 0 6px; opacity: 0.7; }
-.pos-btn { font-size: 11px; padding: 0 6px; margin-left: 6px; background: transparent; border: 1px solid currentColor; color: inherit; cursor: pointer; line-height: 1.5; opacity: 0.8; }
-.pos-btn.active { background: var(--mark); color: var(--mark-text); border-color: var(--mark); opacity: 1; }
+/* the search bar: tiles like magnets on a fridge (finder-strip.ts) */
+.song-tag { -webkit-touch-callout: none; }
+.song-tag.used { opacity: 0.35; border-style: dashed; }
+.q-strip { position: relative; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 10px 6px; min-height: 84px; padding: 14px 12px;
+    background: var(--inset); border: 1px solid #c5d3da; transition: border-color 0.1s, background 0.1s; }
+html.dark .q-strip { border-color: var(--line); }
+.q-strip.drop-active { border-color: var(--link); }
+.q-hint { color: var(--faint); font-style: italic; font-size: 13px; padding: 0 4px; }
+.q-tile { display: inline-flex; align-items: stretch; position: relative; border: 2px solid var(--line); background: var(--panel); color: var(--text);
+    font: 13px var(--mono); cursor: grab;
+    -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.q-main { display: inline-flex; align-items: center; background: none; border: none; padding: 4px 10px; font: inherit; color: inherit; cursor: inherit; line-height: 1.6; white-space: nowrap; }
+.q-op { background: var(--inset); color: var(--soft); border-style: dashed; }
+.q-op .q-main { padding: 4px 8px; }
+.q-start, .q-end { font-size: 12px; }
+/* AND and NOT: one size, told apart by colour */
+.q-and, .q-not { border-style: solid; font-size: 11px; font-weight: bold; letter-spacing: 0.05em; }
+.q-and { background: var(--text); color: var(--on-text); }
+/* the tile with its ▾ menu open goes on top of the tiles after it */
+.q-tile.menu-open { z-index: 30; }
+.q-stray { outline: 2px dashed var(--neg); outline-offset: 2px; }
+.q-not { background: var(--neg); color: #fff; }
+html.dark .q-not { color: var(--on-text); }
+.q-ruled-out .q-main { text-decoration: line-through; text-decoration-color: var(--neg); text-decoration-thickness: 2px; }
+.q-max { margin-left: 3px; font-size: 11px; }
+.q-menu-row.active { font-weight: bold; }
+.q-not-word { font-weight: bold; color: var(--neg); }
+.q-or { color: var(--faint); font-size: 11px; margin: 0 6px; }
+.q-more { background: none; border: none; border-left: 1px solid var(--rule); padding: 0 6px; font-size: 10px; color: var(--dim); cursor: pointer; }
+.q-menu { position: absolute; top: calc(100% + 4px); left: -2px; z-index: 20; display: flex; flex-direction: column; min-width: 100%;
+    background: var(--panel); border: 2px solid var(--line); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); }
+.q-menu-row { display: flex; justify-content: space-between; gap: 16px; padding: 6px 10px; background: none; border: none; font: 12px var(--mono); color: inherit; cursor: pointer; text-align: left; white-space: nowrap; }
+.q-menu-row + .q-menu-row { border-top: 1px solid var(--rule); }
+.q-menu-x { color: var(--faint); }
+@media (hover: hover) { .q-tile:hover:not(.drag-source) { background: var(--hover); } .q-and:hover:not(.drag-source) { background: var(--soft); } .q-not:hover:not(.drag-source) { background: var(--neg); opacity: 0.85; } .q-menu-row:hover { background: var(--hover); } }
+.q-caret { position: absolute; width: 2px; background: var(--text); pointer-events: none; }
+.q-tile.or-target { outline: 2px solid var(--link); outline-offset: 2px; }
+.drag-source { opacity: 0.3; }
+.drag-ghost { position: fixed; z-index: 3000; margin: 0; pointer-events: none; transform: rotate(-3deg) scale(1.05); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25); opacity: 0.95; }
+.drag-ghost.removing { opacity: 0.45; text-decoration: line-through; }
+html.dragging-tiles, html.dragging-tiles * { cursor: grabbing !important; }
+.q-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 8px; }
+.q-palette { display: flex; flex-wrap: wrap; gap: 6px; }
+.q-actions { display: flex; align-items: center; gap: 12px; font-size: 12px; }
+.q-actions .link-btn:disabled { color: var(--faint); text-decoration: none; cursor: default; }
+.q-actions .link-btn.active { font-weight: bold; }
+.q-actions .help { margin-left: 0; cursor: pointer; background: none; font-family: var(--mono); }
+.q-text { margin-top: 8px; }
+.q-text input { width: 100%; padding: 6px 10px; border: 2px solid var(--line); font: 13px var(--mono); background: var(--panel); color: var(--text); }
+.q-text-error { display: block; min-height: 14px; margin-top: 2px; font-size: 11px; color: var(--neg); }
+.q-summary { font-size: 14px; line-height: 1.6; margin: 18px 0 10px; }
+.q-and-word { font-weight: bold; }
+.q-note { font-size: 12px; padding: 8px 12px; margin: 0 0 12px; background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-line); }
+.finder-howto { font-size: inherit; }
+/* how to use */
+.modal.finder-help { max-width: 560px; font-size: 13px; line-height: 1.6; }
+.finder-help h3 { margin-top: 0; }
+.finder-help .q-tile { cursor: default; margin-right: 4px; }
+.help-tiles { display: grid; grid-template-columns: max-content 1fr; gap: 10px 14px; align-items: center; margin: 14px 0; }
+.help-tiles dt { white-space: nowrap; }
+.help-tiles dd { margin: 0; font-size: 12px; color: var(--soft); }
+.help-examples { list-style: none; padding: 0; margin: 4px 0 12px; }
+.help-examples li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 0; font-size: 12px; color: var(--soft); margin-bottom: 8px; }
+.help-examples li .q-tile:last-of-type { margin-right: 12px; }
+.finder-help code { font-size: 12px; background: var(--inset); padding: 1px 4px; }
+.finder-help .btn { margin-top: 6px; }
+@media (max-width: 640px) { .help-tiles { grid-template-columns: 1fr; gap: 2px; } .help-tiles dd { margin-bottom: 8px; } }
 /* --thumb: the thumb's full size, for the fill in finder.ts. It is bigger on touch screens; the extra is a transparent border to tap. */
 .year-slider { --thumb: 14px; position: relative; width: 240px; max-width: 100%; height: 20px; }
 .year-bg, .year-fill { position: absolute; height: 4px; top: 8px; pointer-events: none; }
@@ -602,13 +660,10 @@ html.dark .pred-dialog-note { color: #8fa6b4; }
     .track-btn { padding: 2px 10px; }
     .lineage-row { flex-wrap: wrap; gap: 0 12px; }
 
-    /* song finder: the picked songs scroll sideways in one line, so the sticky bar stays short */
+    /* song finder: when the options are open, the sticky bar scrolls inside itself */
     .finder-bar { padding: 8px 12px; max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: contain; }
-    .finder-bar-row { align-items: center; }
-    .selected-list { display: flex; align-items: center; min-width: 0; overflow-x: auto; scrollbar-width: none; line-height: 1.6; }
-    .selected-list::-webkit-scrollbar { display: none; }
-    .selected-label { display: none; }   /* the chips speak for themselves, and the room goes to them */
-    .sel-chip, .selected-list .help { flex-shrink: 0; white-space: nowrap; }
+    .q-strip { padding: 10px 8px; min-height: 64px; }
+    .q-palette { gap: 5px; }
     .album-btn { white-space: normal; text-align: left; }
     .opts-box { padding: 12px 12px 8px; }
 
@@ -645,15 +700,15 @@ html.dark .pred-dialog-note { color: #8fa6b4; }
     /* iOS zooms into any text box under 16px when it's focused, and stays zoomed */
     input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), select, textarea { font-size: 16px !important; }
     /* bigger places to tap, without changing how the controls look */
-    .pos-btn, .sel-remove, .track-btn, .rec, .seed-tag .link-btn, .vote-btn, .pick-list .remove { position: relative; }
-    .pos-btn::after, .sel-remove::after, .track-btn::after, .rec::after, .seed-tag .link-btn::after, .close-btn::after, .help::after {
+    .track-btn, .rec, .seed-tag .link-btn, .vote-btn, .pick-list .remove { position: relative; }
+    .track-btn::after, .rec::after, .seed-tag .link-btn::after, .close-btn::after, .help::after {
         content: ''; position: absolute; inset: -6px -4px;   /* small enough not to cover the row's own tap-to-open */
     }
-    .sel-remove::after, .seed-tag .link-btn::after, .close-btn::after { inset: -12px -8px; }
+    .seed-tag .link-btn::after, .close-btn::after { inset: -12px -8px; }
     .help::after { inset: -10px; border-radius: 50%; }
     .switch-row, .privacy-label { min-height: 32px; }
     /* press and hold to drag (dom.ts): no text selection or link menu, and show what's held and where it will land */
-    .sel-chip[draggable="true"], .pick-list li.mine { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+    .pick-list li.mine { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
     .dragging { opacity: 0.55; }
     .drop-over { outline: 2px dashed var(--link); outline-offset: 1px; }
     .year-slider { --thumb: 24px; height: 32px; }
