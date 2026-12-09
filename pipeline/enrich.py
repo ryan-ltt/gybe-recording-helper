@@ -177,17 +177,21 @@ def credits(md: dict[str, Any]) -> tuple[list[str], list[str]]:
 class _Tapers(TypedDict):
     aliases: dict[str, str]
     recordings: dict[str, dict[str, list[str]]]
+    self_mastering: list[str]
 
 
 def apply_tapers(shows: list[Show]) -> None:
-    """tapers.json: spelling variants of one person, and per-recording fixes."""
+    """tapers.json: spelling variants of one person, per-recording fixes, and tapers who master their own tapes."""
     cfg = cast(_Tapers, read_json('tapers.json', {'aliases': {}, 'recordings': {}}))
     aliases = {k.lower(): v for k, v in cfg.get('aliases', {}).items()}
     fixes = cfg.get('recordings', {})
+    self_mastering = set(cfg.get('self_mastering', []))
     for rec in (r for s in shows for r in s['recordings']):
         fix = fixes.get(rec['id'], {})
         for key in ('taper', 'mastered_by'):
             names = list(dict.fromkeys(aliases.get(n.lower(), n) for n in fix.get(key, cast(list[str], rec.get(key, [])))))
+            if key == 'mastered_by' and 'mastered_by' not in fix:  # an explicit fix wins
+                names += [n for n in rec.get('taper', []) if n in self_mastering and n not in names]
             if names:
                 rec[key] = names
             else:

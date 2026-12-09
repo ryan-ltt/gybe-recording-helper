@@ -19754,6 +19754,9 @@
         "length": 6864,
         "taper": [
           "gvid"
+        ],
+        "mastered_by": [
+          "gvid"
         ]
       },
       {
@@ -19764,6 +19767,9 @@
         "source": "Tascam DR-07X internal mics (WAV 24/48) > Adobe Audition > FLAC 16/44",
         "length": 6872,
         "taper": [
+          "gvid"
+        ],
+        "mastered_by": [
           "gvid"
         ]
       }
@@ -20394,6 +20400,9 @@
         "source": "(AUD) DIY mics (POM-2739L x2) > DIY 9V battery box > Tascam DR-2D line input > WAV 24/48 > Adobe Audition (gain, EQ, compression) > WAV 16/44 > FLAC (level 8)",
         "length": 6980,
         "taper": [
+          "gvid"
+        ],
+        "mastered_by": [
           "gvid"
         ]
       }
@@ -23938,6 +23947,9 @@
         "length": 7053,
         "taper": [
           "gvid"
+        ],
+        "mastered_by": [
+          "gvid"
         ]
       }
     ],
@@ -23976,6 +23988,9 @@
         "source": "Source 1: (AUD) DIY omni mics (POM-2739L x2) > DIY 9V battery box > Tascam DR-2d line input > WAV 48/24  Source 2: (AUD) DIY unidirectional mics (AUM-5241L x2) > DIY 9V battery box > Tascam DR-2d mic input > WAV 48/24",
         "length": 6761,
         "taper": [
+          "gvid"
+        ],
+        "mastered_by": [
           "gvid"
         ]
       }
