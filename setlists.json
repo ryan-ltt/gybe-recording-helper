@@ -23603,6 +23603,17 @@
         "mastered_by": [
           "gvid"
         ]
+      },
+      {
+        "id": "gybe2025-12-13.x8",
+        "url": "https://archive.org/details/gybe2025-12-13.x8",
+        "title": "Godspeed You! Black Emperor Live at Fullof Livehouse on 2025-12-13",
+        "lineage": "WAV > Adobe Audition (fade in/out, track cuts, -2db gain) > WAV (48/24) > FLAC (level 8)",
+        "source": "Tascam X8 > WAV (48/32)",
+        "length": 7712,
+        "taper": [
+          "pandafatyy"
+        ]
       }
     ],
     "length": 7699,
