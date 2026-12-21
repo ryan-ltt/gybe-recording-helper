@@ -19,8 +19,13 @@ export type Database = {
                 closes_at: string; kind: string; outcomes: Json; prior: Json; seed: number; show_date: string;
                 slot: number | null; status: string; subject: string | null;
             }>;
-            profiles: Table<{ created_at: string | null; email: string | null; is_public: boolean; user_id: string; username: string },
-                { user_id: string; username: string; email: string | null }>;
+            // email is write-only from the browser (migrations/005_hide_emails.sql), so it is not in Row
+            profiles: {
+                Row: { created_at: string | null; is_public: boolean; user_id: string; username: string };
+                Insert: { user_id: string; username: string; email: string | null };
+                Update: Partial<{ email: string | null; is_public: boolean; username: string }>;
+                Relationships: [];
+            };
             show_tracking: Table<{ attended: boolean; attended_notes: string | null; listened: boolean; listened_notes: string | null; show_date: string; user_id: string },
                 { attended: boolean; attended_notes: string | null; listened: boolean; listened_notes: string | null; show_date: string; user_id: string }>;
             user_picks: Table<{ note: string | null; rank: number; show_date: string; user_id: string },

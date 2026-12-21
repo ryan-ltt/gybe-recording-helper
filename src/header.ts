@@ -24,22 +24,28 @@ const emailWarning = (): void => { show('authEmailWarning', $input('authEmail').
 const closeAuth = (): void => { $('authOverlay').hidden = true; };
 export const openAuth = (): void => { $('authOverlay').hidden = false; setMode('login'); };
 
-/** A username's email, for logging in or resetting a password by username. */
-async function emailFor(id: string): Promise<{ email: string | null } | null> {
-    if (id.includes('@')) return { email: id };
-    const { data } = await db.from('profiles').select('email').eq('username', id).maybeSingle();
-    return data;
-}
 // accounts made without an email sign in with a placeholder one
 const placeholderEmail = (username: string): string => `${username}@no-email.local`;
+
+type UsernameAuthReply = { error?: string; ok?: boolean; session?: { access_token: string; refresh_token: string } };
+/** Log in or reset by username. Emails aren't readable from the browser, so the username-auth edge function looks them up. */
+async function usernameAuth(body: Record<string, string>): Promise<UsernameAuthReply> {
+    // data is null whenever the call itself failed
+    const { data } = await db.functions.invoke<UsernameAuthReply>('username-auth', { body });
+    return data ?? { error: 'could not reach the server. please try again.' };
+}
 
 async function login(): Promise<void> {
     const id = $input('authLoginId').value.trim(), password = $input('authLoginPw').value;
     if (!id || !password) { authError('please fill in all fields.'); return; }
-    const found = await emailFor(id);
-    if (!found) { authError('username not found.'); return; }
-    const { error } = await db.auth.signInWithPassword({ email: found.email ?? placeholderEmail(id), password });
-    if (error) authError(error.message); else closeAuth();
+    if (id.includes('@')) {
+        const { error } = await db.auth.signInWithPassword({ email: id, password });
+        if (error) authError(error.message); else closeAuth();
+        return;
+    }
+    const res = await usernameAuth({ action: 'login', username: id, password });
+    const error = res.session ? (await db.auth.setSession(res.session)).error?.message : res.error ?? 'log in failed.';
+    if (error !== undefined) authError(error); else closeAuth();
 }
 
 async function signupProblem(username: string, password: string): Promise<string | null> {
@@ -68,12 +74,12 @@ async function sendReset(): Promise<void> {
     const say = (text: string, ok = false): void => { msg.textContent = text; msg.className = ok ? 'success' : 'error'; };
     const id = $input('forgotId').value.trim();
     if (!id) { say('please enter your username or email.'); return; }
-    const found = await emailFor(id);
-    if (!found) { say('username not found.'); return; }
-    if (found.email === null) { say('this account has no email address attached. password reset is unavailable.'); return; }
     // the old settings page URL redirects to the settings view, which handles PASSWORD_RECOVERY
-    const { error } = await db.auth.resetPasswordForEmail(found.email, { redirectTo: `${location.origin}/profile/settings.html` });
-    if (error) say(error.message); else say('reset link sent - check your email.', true);
+    const redirectTo = `${location.origin}/profile/settings.html`;
+    const error = id.includes('@')
+        ? (await db.auth.resetPasswordForEmail(id, { redirectTo })).error?.message
+        : (await usernameAuth({ action: 'reset', username: id, redirectTo })).error;
+    if (error !== undefined) say(error); else say('reset link sent - check your email.', true);
 }
 
 export const headerActions = defineActions({
